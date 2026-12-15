@@ -38,7 +38,6 @@ export interface AssignmentDetail extends AssignmentSummary {
 
 export type ExpectedOutputType = "table" | "single_value" | "column" | "row" | "count";
 
-
 export interface VisibleTestCase {
   id: number;
   name: string | null;
@@ -112,7 +111,7 @@ export interface JobError {
 
 export interface JobOutput {
   error?: JobError;
-  result?: QueryResult | GradingResult | SandboxProvisionResult;
+  result?: QueryResult | GradingResult | SandboxProvisionResult | HintResponse;
 }
 
 export interface JobStatus {
