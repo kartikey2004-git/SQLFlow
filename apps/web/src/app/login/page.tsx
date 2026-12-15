@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useAuth } from "@/context/AuthContext";
 import {
   AuthDivider,
@@ -15,6 +16,9 @@ import {
 } from "@/components/auth/auth-ui";
 import { Button } from "@sql-learn/ui/components/button";
 import { Input } from "@sql-learn/ui/components/input";
+
+const safeNext = (path: string | null) =>
+  path && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\") ? path : "/assignments";
 
 const absoluteCallback = (path: string) => {
   const url = new URL(path, window.location.origin);
@@ -29,8 +33,9 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const ready = useHydrated();
 
-  const nextPath = searchParams.get("next") || "/assignments";
+  const nextPath = safeNext(searchParams.get("next"));
   const invalid = error !== null;
 
   useEffect(() => {
@@ -69,7 +74,7 @@ function LoginForm() {
 
   return (
     <AuthShell mode="login" title="Welcome back" subtitle="Log in to pick up where you left off.">
-      <form className="flex flex-col gap-5" onSubmit={handleSubmit} aria-busy={submitting} noValidate={false}>
+      <form method="post" className="flex flex-col gap-5" onSubmit={handleSubmit} aria-busy={submitting}>
         {error && <AuthError message={error} />}
 
         <AuthField id="email" label="Email">
@@ -102,7 +107,7 @@ function LoginForm() {
           />
         </AuthField>
 
-        <Button type="submit" size="lg" disabled={submitting} className="h-10 w-full">
+        <Button type="submit" size="lg" disabled={submitting || !ready} className="h-10 w-full">
           {submitting && <Loader2 className="animate-spin" />}
           {submitting ? "Logging in..." : "Log in"}
         </Button>

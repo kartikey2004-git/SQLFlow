@@ -6,7 +6,7 @@ export interface ComparisonResult {
 }
 
 export class ComparatorService {
-  private static compareValues(actual: any, expected: any): boolean {
+  private static compareValues(actual: unknown, expected: unknown): boolean {
     if (actual === null && expected === null) return true;
     if (actual === null || expected === null) return false;
     if (actual === undefined && expected === undefined) return true;
@@ -16,8 +16,10 @@ export class ComparatorService {
       return actual === expected;
     }
 
-    const actualKeys = Object.keys(actual).sort();
-    const expectedKeys = Object.keys(expected).sort();
+    const actualObj = actual as Record<string, unknown>;
+    const expectedObj = expected as Record<string, unknown>;
+    const actualKeys = Object.keys(actualObj).sort();
+    const expectedKeys = Object.keys(expectedObj).sort();
 
     if (actualKeys.length !== expectedKeys.length) return false;
 
@@ -26,7 +28,7 @@ export class ComparatorService {
       const expectedKey = expectedKeys[i];
       if (!actualKey || !expectedKey) return false;
       if (actualKey !== expectedKey) return false;
-      if (!this.compareValues(actual[actualKey]!, expected[expectedKey]!)) {
+      if (!this.compareValues(actualObj[actualKey], expectedObj[expectedKey])) {
         return false;
       }
     }

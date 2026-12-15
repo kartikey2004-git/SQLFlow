@@ -3,10 +3,14 @@ import { HintRequestRepository } from "../../repositories/hintRequest.repository
 import { HintProvider } from "../ai/hint.provider";
 import { LeakDetectionService } from "./leakDetection.service";
 import { ApiError } from "../../utils/ApiError";
+import { logger } from "../../utils/logger";
 
 const MAX_HINTS_PER_ASSIGNMENT = 4;
 const MAX_HINTS_PER_HOUR = 10;
 const MAX_REGENERATION_ATTEMPTS = 2;
+const isQuotaError = (err: unknown): boolean =>
+  /quota|rate.?limit|429|RESOURCE_EXHAUSTED/i.test(err instanceof Error ? `${err.message} ${String(err.cause ?? "")}` : String(err));
+
 const FALLBACK_HINT_TEXT =
   "Focus on which SQL clause matches what the question is asking for, and double-check your table and column names against the schema shown above.";
 
@@ -49,13 +53,22 @@ export class HintService {
     const priorHints = await HintRequestRepository.findHistory(userId, assignmentId);
 
     for (let attempt = 0; attempt <= MAX_REGENERATION_ATTEMPTS; attempt++) {
-      const generated = await HintProvider.generate({
-        assignmentQuestion: assignment.question,
-        sampleTables: assignment.sample_tables,
-        studentQuery: userQuery,
-        hintLevel,
-        priorHints: priorHints.map((h) => ({ hintLevel: h.hint_level, hintText: h.hint_text })),
-      });
+      let generated;
+      try {
+        generated = await HintProvider.generate({
+          assignmentQuestion: assignment.question,
+          sampleTables: assignment.sample_tables,
+          studentQuery: userQuery,
+          hintLevel,
+          priorHints: priorHints.map((h) => ({ hintLevel: h.hint_level, hintText: h.hint_text })),
+        });
+      } catch (err) {
+        if (isQuotaError(err)) {
+          logger.warn("Hint provider quota exceeded");
+          throw new ApiError(429, "Hints are busy right now. Please try again in a minute.");
+        }
+        throw err;
+      }
 
       const leakResult = LeakDetectionService.check(generated.hintText, assignment.solution_sql);
       if (!leakResult.leaked) {
@@ -75,7 +88,7 @@ export class HintService {
         return { hintLevel, hintText: generated.hintText, conceptTag: generated.conceptTag, requestsRemaining };
       }
 
-      console.warn(`Hint leak-check rejected attempt ${attempt + 1}/${MAX_REGENERATION_ATTEMPTS + 1}: ${leakResult.reason}`);
+      logger.warn(`Hint leak-check rejected attempt ${attempt + 1}/${MAX_REGENERATION_ATTEMPTS + 1}: ${leakResult.reason}`);
     }
 
     await HintRequestRepository.create({

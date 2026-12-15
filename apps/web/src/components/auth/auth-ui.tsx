@@ -2,7 +2,7 @@
 
 import { useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Github, Layers } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Github } from "lucide-react";
 import { Input } from "@sql-learn/ui/components/input";
 import { cn } from "@sql-learn/ui/lib/utils";
 
@@ -80,7 +80,7 @@ export function AuthShell({
   return (
     <div
       style={greenTheme}
-      className="grid min-h-screen bg-neutral-50 lg:grid-cols-2"
+      className="grid min-h-dvh bg-neutral-50 lg:grid-cols-2"
     >
       <ProductPanel />
 
@@ -183,7 +183,8 @@ export function PasswordInput({ id, className, ...props }: ComponentProps<"input
         onClick={() => setVisible((v) => !v)}
         disabled={props.disabled}
         aria-label={visible ? "Hide password" : "Show password"}
-        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-neutral-400 transition-colors hover:text-neutral-700 disabled:pointer-events-none disabled:opacity-50"
+        aria-pressed={visible}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-neutral-400 transition-colors hover:text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-emerald-600 disabled:pointer-events-none disabled:opacity-50"
       >
         {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>

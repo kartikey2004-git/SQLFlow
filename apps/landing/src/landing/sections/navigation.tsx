@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, useId } from "react";
 import { Button } from "@sql-learn/ui/components/button";
 import { cn } from "@sql-learn/ui/lib/utils";
 import { navigation } from "../data";
-import { AuthGuardLink } from "@/components/auth/auth-guard-link";
+import { ProductLink } from "@/landing/product-link";
 import { HashLink } from "./hash-link";
 import { Container, Icon } from "./primitives";
 
 export function MarketingNavigation() {
   const [open, setOpen] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
+  const [, setScrolled] = useState(false);
   const menuId = useId();
   const headerRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -60,7 +60,6 @@ export function MarketingNavigation() {
   }, [open]);
 
   const closeMenu = () => setOpen(false);
-  const isPresent = scrolled || open;
 
   return (
     <header
@@ -100,9 +99,9 @@ export function MarketingNavigation() {
               size="sm"
               className="hidden sm:inline-flex rounded-none"
             >
-              <AuthGuardLink href="/assignments">
+              <ProductLink href="/assignments">
                 {cta.label}
-              </AuthGuardLink>
+              </ProductLink>
             </Button>
           ) : null}
 
@@ -111,7 +110,7 @@ export function MarketingNavigation() {
             type="button"
             onClick={() => setOpen((v) => !v)}
             className="flex size-11 items-center justify-center border border-border text-muted-foreground transition-colors hover:text-foreground lg:hidden"
-            aria-label={open ? "Close menu" : "Open menu"}
+            aria-label="Toggle menu"
             aria-expanded={open}
             aria-controls={menuId}
           >
@@ -121,7 +120,7 @@ export function MarketingNavigation() {
       </Container>
 
       {open ? (
-        <div id={menuId} className="mkt-fade-up border-t border-border lg:hidden">
+        <nav id={menuId} aria-label="Mobile" className="mkt-fade-up border-t border-border lg:hidden">
           <Container className="flex flex-col gap-1 py-4">
             {navigation.links.map((link, index) => (
               <HashLink
@@ -137,13 +136,13 @@ export function MarketingNavigation() {
 
             {cta ? (
               <Button asChild className="mt-3 w-full rounded-none">
-                <AuthGuardLink href="/assignments" onClick={closeMenu}>
+                <ProductLink href="/assignments" onClick={closeMenu}>
                   {cta.label}
-                </AuthGuardLink>
+                </ProductLink>
               </Button>
             ) : null}
           </Container>
-        </div>
+        </nav>
       ) : null}
     </header>
   );

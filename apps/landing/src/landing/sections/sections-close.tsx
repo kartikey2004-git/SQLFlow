@@ -6,7 +6,6 @@ import {
   Chip,
   Container,
   DotBackdrop,
-  Icon,
   Panel,
   Section,
   SectionHeading,

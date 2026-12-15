@@ -4,9 +4,12 @@ import { forwardRef, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
 function scrollToHash(hash: string) {
   const id = hash.slice(1);
+  const behavior: ScrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
 
   if (!id || id === "top") {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior });
     return;
   }
 
@@ -17,7 +20,7 @@ function scrollToHash(hash: string) {
   const offset = (header instanceof HTMLElement ? header.offsetHeight : 0) + 16;
   const top = target.getBoundingClientRect().top + window.scrollY - offset;
 
-  window.scrollTo({ top, behavior: "smooth" });
+  window.scrollTo({ top, behavior });
 }
 
 type HashLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };

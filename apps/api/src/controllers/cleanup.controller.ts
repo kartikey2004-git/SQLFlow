@@ -7,7 +7,10 @@ import { CleanupService } from "../services/cleanup/cleanup.service";
 
 const requireCleanupAuth = (req: Request): void => {
   const provided = req.headers["x-cleanup-authorization"];
-  const expected = process.env.CLEANUP_TOKEN!;
+  const expected = process.env.CLEANUP_TOKEN;
+  if (!expected) {
+    throw new ApiError(403, "Unauthorized: cleanup requires special authorization");
+  }
 
   const providedBuf = Buffer.from(typeof provided === "string" ? provided : "");
   const expectedBuf = Buffer.from(expected);

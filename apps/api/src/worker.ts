@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createServer } from "http";
 import { connectPostgres, pool } from "@sql-learn/database";
 import { loadWorkerEnv } from "./config/env";
-import { getBoss, stopBoss, SANDBOX_QUEUE, MAINTENANCE_QUEUE } from "./queue/boss";
+import { getBoss, stopBoss, SANDBOX_QUEUE, MAINTENANCE_QUEUE, POLL_INTERVAL_SECONDS } from "./queue/boss";
 import type { SandboxJobPayload, SandboxJobOutput, MaintenanceJobPayload } from "./queue/types";
 import { ExecutionService, ExecutionServiceError } from "./services/sandbox/execution.service";
 import { SandboxService } from "./services/sandbox/sandbox.service";
@@ -29,7 +29,7 @@ const run = async () => {
 
   await boss.work<SandboxJobPayload, SandboxJobOutput>(
     SANDBOX_QUEUE,
-    { batchSize: 1, localConcurrency },
+    { batchSize: 1, localConcurrency, pollingIntervalSeconds: POLL_INTERVAL_SECONDS },
     async ([job]: Job<SandboxJobPayload>[]) => {
       const { type, userId, assignmentId, query } = job!.data;
       const jobId = job!.id;
@@ -91,7 +91,17 @@ const run = async () => {
     }
     res.statusCode = 404;
     res.end();
-  }).listen(port, () => logger.info(`Worker HTTP server listening on ${port}`));
+  });
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      logger.fatal(
+        `Worker cannot listen on port ${port}: it is already in use. If PORT is set it overrides WORKER_METRICS_PORT; unset PORT locally so it does not collide with the API.`,
+      );
+      process.exit(1);
+    }
+    throw err;
+  });
+  server.listen(port, () => logger.info(`Worker HTTP server listening on ${port}`));
 
   const shutdown = async (signal: string) => {
     if (shuttingDown) return;
@@ -115,6 +125,11 @@ const run = async () => {
 };
 
 process.on("unhandledRejection", (reason) => logger.error({ err: reason }, "Unhandled rejection in worker"));
+
+process.on("uncaughtException", (err) => {
+  logger.error({ err }, "Uncaught exception in worker");
+  process.exit(1);
+});
 
 run().catch((error) => {
   logger.error({ err: error }, "Worker failed to start");

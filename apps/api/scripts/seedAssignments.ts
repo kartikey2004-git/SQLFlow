@@ -10,7 +10,7 @@ interface SeedTable {
 
 interface SeedAssignment {
   title: string;
-  description: string; // holds the difficulty level in the seed JSON
+  description: string;
   question: string;
   sampleTables: SeedTable[];
   expectedOutput: { type: string; value: unknown };
@@ -34,7 +34,6 @@ const seedAssignments = async () => {
 
       await client.query("BEGIN");
       try {
-        // Requires the partial unique index on (title) WHERE deleted_at IS NULL.
         const upserted = await client.query<{ id: string }>(
           `INSERT INTO assignments (title, question, difficulty, sample_tables)
            VALUES ($1, $2, $3, $4)
@@ -55,7 +54,6 @@ const seedAssignments = async () => {
         const assignmentId = upserted.rows[0]?.id;
         if (!assignmentId) throw new Error(`Upsert returned no id for "${assignment.title}"`);
 
-        // Replace test cases so re-runs don't accumulate them.
         await client.query(`DELETE FROM test_cases WHERE assignment_id = $1`, [
           assignmentId,
         ]);
@@ -81,7 +79,6 @@ const seedAssignments = async () => {
     }
 
     if (process.env.PRUNE === "1") {
-      // Soft-delete (not DELETE) so attempts/hint_requests that reference old assignments survive.
       const titles = (assignmentsData as SeedAssignment[]).map((a) => a.title);
       const pruned = await client.query<{ title: string }>(
         `UPDATE assignments
@@ -96,7 +93,6 @@ const seedAssignments = async () => {
 
     console.log("All assignments seeded successfully");
 
-    // Tell the web app to drop its cached /assignments page. Best effort: the seed already succeeded.
     const revalidateUrl = process.env.WEB_REVALIDATE_URL;
     const revalidateSecret = process.env.REVALIDATE_SECRET;
     if (revalidateUrl && revalidateSecret) {

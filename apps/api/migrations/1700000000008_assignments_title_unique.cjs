@@ -1,7 +1,5 @@
 exports.shorthands = undefined;
 
-// The seed script upserts assignments by title (ON CONFLICT (title) WHERE deleted_at IS NULL),
-// which requires this partial unique index.
 exports.up = (pgm) => {
   pgm.createIndex("assignments", "title", {
     name: "assignments_title_active_unique_idx",

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useCallback, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { User } from "@sql-learn/types";
 import { authClient, type AuthUser } from "@/lib/auth-client";
 
@@ -23,6 +24,7 @@ const toUser = (authUser: AuthUser): User => ({
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { data: session, isPending, refetch } = authClient.useSession();
+  const queryClient = useQueryClient();
 
   const refresh = useCallback(async () => {
     await refetch();
@@ -30,8 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await authClient.signOut();
+    queryClient.clear();
     await refetch();
-  }, [refetch]);
+  }, [refetch, queryClient]);
 
   const user = useMemo(
     () => (session?.user ? toUser(session.user as unknown as AuthUser) : null),

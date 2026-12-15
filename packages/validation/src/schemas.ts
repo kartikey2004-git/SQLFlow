@@ -24,7 +24,7 @@ export type GradeSubmissionRequest = z.infer<typeof GradeSubmissionSchema>;
 
 export const HintRequestSchema = z.object({
   assignmentId: positiveIntId,
-  userQuery: z.string(),
+  userQuery: z.string().max(100_000, "Query is too long"),
 });
 export type HintRequest = z.infer<typeof HintRequestSchema>;
 

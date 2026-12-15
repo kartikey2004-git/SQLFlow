@@ -5,7 +5,10 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import type { QueryResult, StatementResult } from "@sql-learn/types";
 
 const formatCell = (value: unknown) => {
-  if (value === null || value === undefined) return "NULL";
+  if (value === null || value === undefined) {
+    return <span className="italic text-neutral-500">NULL</span>;
+  }
+  if (value === "") return <span className="text-neutral-500">&quot;&quot;</span>;
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 };
@@ -15,7 +18,7 @@ function StatementPanel({ statement }: { statement: StatementResult }) {
   return (
     <div className={cn("border", failed ? "border-red-200 bg-red-50" : "border-neutral-200 bg-white")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-inherit px-3 py-2 font-mono text-xs text-neutral-600">
-        <span className="text-neutral-400">#{statement.index + 1}</span>
+        <span className="text-neutral-500">#{statement.index + 1}</span>
         <span className={cn("font-semibold", failed ? "text-red-700" : "text-emerald-700")}>
           {statement.command || "STATEMENT"}
         </span>
@@ -40,7 +43,12 @@ function StatementPanel({ statement }: { statement: StatementResult }) {
         </div>
       ) : statement.columns.length > 0 ? (
         <div className="flex flex-col">
-          <div className="max-h-[260px] overflow-auto">
+          <div
+            className="max-h-65 overflow-auto"
+            tabIndex={0}
+            role="region"
+            aria-label={`Results for statement ${statement.index + 1}`}
+          >
             <Table>
               <TableHeader className="sticky top-0 z-10 bg-neutral-50">
                 <TableRow>

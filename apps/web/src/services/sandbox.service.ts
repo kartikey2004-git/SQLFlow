@@ -1,78 +1,95 @@
 import type { QueryResult, GradingResult, JobStatus, SandboxProvisionResult } from "@sql-learn/types";
 
 import { API_URL } from "@/lib/config";
+import { apiRequest as request } from "./http";
 
-interface ApiEnvelope<T> {
-  success: boolean;
-  message: string;
-  data: T;
-}
+const JOB_DEADLINE_MS = 60_000;
+const TERMINAL_STATES = new Set(["completed", "cancelled", "failed"]);
 
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  const result: ApiEnvelope<T> = await response.json();
-  if (!result.success) {
-    throw new Error(result.message || "Request failed");
-  }
-  return result.data;
-};
+const submitJob = (path: string, assignmentId: number, query: string, signal?: AbortSignal): Promise<{ jobId: string }> =>
+  request(path, { method: "POST", body: JSON.stringify({ assignmentId, query }), signal });
 
-const submitJob = (path: string, assignmentId: number, query: string): Promise<{ jobId: string }> =>
-  request(path, { method: "POST", body: JSON.stringify({ assignmentId, query }) });
+const abortError = () => new Error("Request cancelled");
 
-const waitForJob = (jobId: string, onStatus?: (status: JobStatus) => void): Promise<JobStatus> => {
-  const terminal = new Set(["completed", "cancelled", "failed"]);
-
+const waitForJob = (
+  jobId: string,
+  onStatus?: (status: JobStatus) => void,
+  signal?: AbortSignal,
+): Promise<JobStatus> => {
   if (typeof EventSource === "undefined") {
-    return pollForJob(jobId, onStatus);
+    return pollForJob(jobId, onStatus, signal);
   }
 
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
     const source = new EventSource(`${API_URL}/sandbox/jobs/${jobId}/stream`, { withCredentials: true });
     let settled = false;
+
+    const cleanup = () => {
+      clearTimeout(deadline);
+      signal?.removeEventListener("abort", onAbort);
+      source.close();
+    };
 
     const finish = (fn: () => void) => {
       if (settled) return;
       settled = true;
-      source.close();
+      cleanup();
       fn();
     };
 
+    const fallbackToPolling = () =>
+      finish(() => pollForJob(jobId, onStatus, signal).then(resolve, reject));
+
+    const onAbort = () => finish(() => reject(abortError()));
+    signal?.addEventListener("abort", onAbort);
+
+    const deadline = setTimeout(fallbackToPolling, JOB_DEADLINE_MS);
+
     source.addEventListener("status", (event) => {
-      const status: JobStatus = JSON.parse((event as MessageEvent).data);
+      let status: JobStatus;
+      try {
+        status = JSON.parse((event as MessageEvent).data);
+      } catch {
+        fallbackToPolling();
+        return;
+      }
       onStatus?.(status);
-      if (terminal.has(status.state)) {
+      if (TERMINAL_STATES.has(status.state)) {
         finish(() => resolve(status));
       }
     });
 
-    source.addEventListener("error", () => {
-      finish(() => pollForJob(jobId, onStatus).then(resolve, reject));
-    });
+    source.addEventListener("error", fallbackToPolling);
   });
 };
 
-const pollForJob = async (jobId: string, onStatus?: (status: JobStatus) => void): Promise<JobStatus> => {
-  const terminal = new Set(["completed", "cancelled", "failed"]);
+const pollForJob = async (
+  jobId: string,
+  onStatus?: (status: JobStatus) => void,
+  signal?: AbortSignal,
+): Promise<JobStatus> => {
+  let delay = 500;
   for (let i = 0; i < 120; i++) {
-    const status = await request<JobStatus>(`/sandbox/jobs/${jobId}`);
+    if (signal?.aborted) throw abortError();
+    const status = await request<JobStatus>(`/sandbox/jobs/${jobId}`, { signal });
     onStatus?.(status);
-    if (terminal.has(status.state)) return status;
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (TERMINAL_STATES.has(status.state)) return status;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    delay = Math.min(delay * 1.2, 2000);
   }
-  throw new Error("Timed out waiting for job to finish");
+  throw new Error("This is taking longer than expected. The job may still be running; check back shortly.");
 };
 
 const jobResult = <T>(status: JobStatus): T => {
-  if (status.state !== "completed") {
-    throw new Error(`Job did not complete (state: ${status.state})`);
-  }
   if (status.output?.error) {
     throw new Error(status.output.error.message);
+  }
+  if (status.state !== "completed") {
+    throw new Error(`Job did not complete (state: ${status.state})`);
   }
   return status.output?.result as T;
 };
@@ -81,32 +98,37 @@ const provision = async (
   path: string,
   assignmentId: number,
   onStatus?: (status: JobStatus) => void,
+  signal?: AbortSignal,
 ): Promise<SandboxProvisionResult> => {
   const { jobId } = await request<{ jobId: string }>(path, {
     method: "POST",
     body: JSON.stringify({ assignmentId }),
+    signal,
   });
-  const status = await waitForJob(jobId, onStatus);
+  const status = await waitForJob(jobId, onStatus, signal);
   return jobResult<SandboxProvisionResult>(status);
 };
 
 export const initSandbox = (
   assignmentId: number,
   onStatus?: (status: JobStatus) => void,
-): Promise<SandboxProvisionResult> => provision("/sandbox/init", assignmentId, onStatus);
+  signal?: AbortSignal,
+): Promise<SandboxProvisionResult> => provision("/sandbox/init", assignmentId, onStatus, signal);
 
 export const resetSandbox = (
   assignmentId: number,
   onStatus?: (status: JobStatus) => void,
-): Promise<SandboxProvisionResult> => provision("/sandbox/reset", assignmentId, onStatus);
+  signal?: AbortSignal,
+): Promise<SandboxProvisionResult> => provision("/sandbox/reset", assignmentId, onStatus, signal);
 
 export const executeQuery = async (
   assignmentId: number,
   query: string,
   onStatus?: (status: JobStatus) => void,
+  signal?: AbortSignal,
 ): Promise<QueryResult> => {
-  const { jobId } = await submitJob("/sandbox/execute", assignmentId, query);
-  const status = await waitForJob(jobId, onStatus);
+  const { jobId } = await submitJob("/sandbox/execute", assignmentId, query, signal);
+  const status = await waitForJob(jobId, onStatus, signal);
   return jobResult<QueryResult>(status);
 };
 
@@ -114,9 +136,10 @@ export const gradeSubmission = async (
   assignmentId: number,
   query: string,
   onStatus?: (status: JobStatus) => void,
+  signal?: AbortSignal,
 ): Promise<GradingResult> => {
-  const { jobId } = await submitJob("/sandbox/grade", assignmentId, query);
-  const status = await waitForJob(jobId, onStatus);
+  const { jobId } = await submitJob("/sandbox/grade", assignmentId, query, signal);
+  const status = await waitForJob(jobId, onStatus, signal);
   return jobResult<GradingResult>(status);
 };
 

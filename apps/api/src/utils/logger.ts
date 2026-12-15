@@ -19,7 +19,7 @@ export const requestLogger = pinoHttp({
     return id;
   },
   serializers: {
-    req: (req) => ({ method: req.method, url: req.url, id: req.id }),
+    req: (req) => ({ method: req.method, url: typeof req.url === "string" ? req.url.split("?")[0] : req.url, id: req.id }),
     res: (res) => ({ statusCode: res.statusCode }),
   },
 });

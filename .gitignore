@@ -40,3 +40,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 .vercel
 .env*
+
+# Playwright
+apps/e2e/test-results/
+apps/e2e/playwright-report/

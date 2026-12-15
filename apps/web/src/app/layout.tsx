@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SQL Learn",
+  title: { default: "SQL Learn", template: "%s | SQL Learn" },
   description: "Practice SQL against real, isolated Postgres sandboxes.",
 };
 
@@ -26,10 +26,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
         <QueryProvider>
           <AuthProvider>
+            <NavBar />
             {children}
           </AuthProvider>
         </QueryProvider>

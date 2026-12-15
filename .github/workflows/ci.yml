@@ -5,11 +5,33 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Dependency audit (fail on high or critical)
+        run: bun audit --audit-level=high
+
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   api:
     runs-on: ubuntu-latest
     services:
@@ -114,6 +136,15 @@ jobs:
 
       - name: Typecheck
         run: bunx turbo run typecheck --filter=@sql-learn/web
+
+      - name: Test
+        run: bunx turbo run test --filter=@sql-learn/web
+
+      - name: Landing lint, typecheck and build
+        run: |
+          bunx turbo run lint --filter=@sql-learn/landing
+          bunx turbo run typecheck --filter=@sql-learn/landing
+          bunx turbo run build --filter=@sql-learn/landing
 
       - name: Build
         env:

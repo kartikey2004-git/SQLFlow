@@ -1,28 +1,20 @@
 import { Button } from "@sql-learn/ui/components/button";
-import { hero, heroStats, problem, solution, supportedStack } from "../data";
-import { AuthGuardLink } from "@/components/auth/auth-guard-link";
+import { hero, heroStats, problem } from "../data";
+import { ProductLink } from "@/landing/product-link";
 import { HashLink } from "./hash-link";
 import {
   Container,
-  Divider,
   DotBackdrop,
   Eyebrow,
   FeatureTile,
   GridBackdrop,
-  Icon,
-  Marquee,
   Panel,
   Section,
   SectionHeading,
 } from "./primitives";
-import { ArchitectureGraph } from "./graph";
 import { SqlVisual } from "./architecture-visual";
 
 export function Hero() {
-  const technologies = supportedStack.categories.flatMap((category) =>
-    category.technologies.map((technology) => technology.name),
-  );
-
   return (
     <Section
       id="problem"
@@ -47,9 +39,9 @@ export function Hero() {
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <Button asChild size="lg" className="rounded-none bg-primary px-6 text-white hover:bg-primary/90">
-                <AuthGuardLink href="/assignments">
+                <ProductLink href="/assignments">
                   {hero.primaryCta.label}
-                </AuthGuardLink>
+                </ProductLink>
               </Button>
 
               <Button asChild variant="ghost" size="lg" className="rounded-none text-muted-foreground hover:bg-white/5 hover:text-foreground">

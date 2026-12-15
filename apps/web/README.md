@@ -1,11 +1,11 @@
 # SQL Learn Web
 
 Next.js 16 (App Router) frontend for the SQL learning platform. It covers the
-marketing landing page, sign-in and sign-up, the assignment list, the SQL
+sign-in and sign-up, the assignment list, the SQL
 editor with run and grade, and account settings.
 
-The app has no database access of its own. Everything goes through the
-Express API in `../api`, and the API is the only place that runs SQL.
+The app has no database access of its own. It calls the Express API in `../api`;
+the API queues SQL work for the separate worker.
 
 ## Stack
 
@@ -19,7 +19,7 @@ Express API in `../api`, and the API is the only place that runs SQL.
 
 | Path | What it is |
 |---|---|
-| `/` | Marketing landing page (`src/app/(marketing)/`) |
+| `/` | Redirects to `/assignments`, unless `LANDING_ORIGIN` rewrites it to the separate `apps/landing` app |
 | `/login`, `/register` | Email and password sign-in and sign-up, plus any social providers the API has enabled |
 | `/assignments` | Published assignments |
 | `/assignments/[id]` | Question, schema, editor, Run, Submit, and hints |
@@ -63,12 +63,14 @@ Open http://localhost:3000. The API's `CORS_ORIGIN` must be `http://localhost:30
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | Yes in production | The API's public origin. Inlined at build time, so changing it needs a rebuild. Production builds fail without it. Development falls back to `http://localhost:5000`. |
 | `NEXT_PUBLIC_AUTH_URL` | No | Auth origin. Defaults to `NEXT_PUBLIC_API_URL`. |
-| `API_ORIGIN` | No | Server-side API origin for the proxy below. Only set when proxying. |
+| `API_ORIGIN` | No | Server-side API origin for rewrites and assignment fetches. |
+| `LANDING_ORIGIN` | No | Origin of the separate landing app for `/` and `/landing-static/*` rewrites. |
+| `REVALIDATE_SECRET` | No | Shared secret required by `POST /revalidate` to invalidate the assignment tag. |
 
 `NODE_ENV` is set by Next.js and Vercel. Don't set it yourself.
 
-The `build` task in the root `turbo.json` lists all three variables, so
-Turborepo passes them through to the build.
+The `build` task in the root `turbo.json` lists `API_ORIGIN`, `LANDING_ORIGIN`,
+`NEXT_PUBLIC_API_URL`, and `NEXT_PUBLIC_AUTH_URL` for build-time pass-through.
 
 ## How the API is reached
 
@@ -86,7 +88,7 @@ app have to be on the same site for those cookies to work.
 
 ## Deploying to Vercel
 
-This app is deployed as the Vercel project `sqlflow-web`. The deployment steps are in
+The checked-in Vercel script defaults to project `sqlflow-web`. The deployment steps are in
 [`../../deploy/README.md`](../../deploy/README.md). The notable settings:
 
 - Root directory: `apps/web`
@@ -96,7 +98,7 @@ This app is deployed as the Vercel project `sqlflow-web`. The deployment steps a
 ## Project layout
 
 - `src/app/`: routes and layouts (App Router)
-- `src/app/(marketing)/`: landing page content and effects
+- `../landing/`: separate landing app; mounted only when `LANDING_ORIGIN` is configured
 - `src/components/`: shared UI, including the SQL editor
 - `src/context/`: auth and query providers
 - `src/lib/`: config (`config.ts`) and the Better Auth client (`auth-client.ts`)

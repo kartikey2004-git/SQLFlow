@@ -8,6 +8,7 @@
     "worker": "tsx watch src/worker.ts",
     "seed": "tsx scripts/seedAssignments.ts",
     "migrate:auth-accounts": "tsx scripts/migrateAuthAccounts.ts",
+    "metrics:report": "tsx scripts/metrics/report.ts",
     "migrate": "node-pg-migrate --envPath .env -d POSTGRES_URL",
     "migrate:test": "node-pg-migrate --envPath .env -d TEST_DATABASE_URL",
     "typecheck": "tsc --noEmit",
@@ -18,7 +19,7 @@
   "devDependencies": {
     "@sql-learn/config-eslint": "workspace:*",
     "@sql-learn/config-typescript": "workspace:*",
-    "@types/bun": "latest",
+    "@types/bun": "^1.4.2",
     "@types/express": "^5.0.6",
     "@types/pg-cursor": "^2.7.2",
     "@types/supertest": "^7.2.1",

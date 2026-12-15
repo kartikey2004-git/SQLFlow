@@ -42,6 +42,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
+    minPasswordLength: 8,
     password: {
       hash: (password) => PasswordService.hash(password),
       verify: ({ hash, password }) => PasswordService.verify(hash, password),

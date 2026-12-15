@@ -1,23 +1,17 @@
 import type { ReactNode } from "react";
 import {
-  architectureChange,
   architectureGraph,
-  comparison,
   compiler,
   deterministicEngine,
-  github,
   solution,
   validation,
 } from "../data";
-import { HashLink } from "./hash-link";
 import {
   Chip,
   Container,
-  GraphScroller,
   Icon,
   Section,
   SectionHeading,
-  StatusDot,
 } from "./primitives";
 
 const capabilityIcons: Record<string, string> = {
@@ -214,58 +208,7 @@ export function ArchitectureEngineSection() {
   );
 }
 
-const archonStatusTone = {
-  shipped: "success",
-  planned: "neutral",
-} as const;
-
-function CapabilityCell({
-  value,
-  rowLabel,
-  columnName,
-}: {
-  value: boolean | "partial";
-  rowLabel: string;
-  columnName: string;
-}) {
-  const label =
-    value === true
-      ? `${columnName} supports ${rowLabel}`
-      : value === "partial"
-        ? `${columnName} partially supports ${rowLabel}`
-        : `${columnName} does not support ${rowLabel}`;
-
-  if (value === true) {
-    return (
-      <span className="flex justify-center" role="img" aria-label={label}>
-        <Icon name="check-circle" className="size-4 text-emerald-400" aria-hidden="true" />
-      </span>
-    );
-  }
-  if (value === "partial") {
-    return (
-      <span className="flex justify-center" role="img" aria-label={label}>
-        <Chip tone="warning" className="bg-transparent border-none">Partial</Chip>
-      </span>
-    );
-  }
-  return (
-    <span className="flex justify-center" role="img" aria-label={label}>
-      <Icon name="minus-circle" className="size-4 text-muted-foreground/40" aria-hidden="true" />
-    </span>
-  );
-}
-
 export function ReadinessScoreSection() {
-  const { impact, from, to } = architectureChange.example;
-
-  const stats = [
-    { label: "Affected modules", value: impact.affectedModules },
-    { label: "Compiler stages", value: compiler.pipeline.length },
-    { label: "Engine layers", value: deterministicEngine.layers.length },
-    { label: "Files in example PR", value: github.pullRequest.files.length },
-  ];
-
   const eyebrowClass = "font-mono text-[11px] uppercase tracking-[0.16em] text-primary";
   const titleClass = "mt-5 text-4xl font-medium tracking-tight text-foreground md:text-5xl";
 

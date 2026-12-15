@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@sql-learn/ui/components/button";
 
@@ -12,6 +12,18 @@ interface ResetSandboxButtonProps {
 
 export function ResetSandboxButton({ disabled, resetting, onReset }: ResetSandboxButtonProps) {
   const [confirming, setConfirming] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
+
+  useEffect(() => {
+    if (confirming) {
+      cancelRef.current?.focus();
+    } else if (wasConfirming.current) {
+      triggerRef.current?.focus();
+    }
+    wasConfirming.current = confirming;
+  }, [confirming]);
 
   if (resetting) {
     return (
@@ -24,7 +36,12 @@ export function ResetSandboxButton({ disabled, resetting, onReset }: ResetSandbo
 
   if (confirming) {
     return (
-      <div className="flex flex-wrap items-center gap-2 text-sm" role="alertdialog" aria-label="Confirm sandbox reset">
+      <div className="flex flex-wrap items-center gap-2 text-sm" role="alertdialog"
+        aria-label="Confirm sandbox reset"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setConfirming(false);
+        }}
+      >
         <span className="text-neutral-600">Erase all your changes to this database?</span>
         <Button
           variant="outline"
@@ -36,7 +53,7 @@ export function ResetSandboxButton({ disabled, resetting, onReset }: ResetSandbo
         >
           Yes, reset
         </Button>
-        <Button variant="outline" onClick={() => setConfirming(false)}>
+        <Button ref={cancelRef} variant="outline" onClick={() => setConfirming(false)}>
           Cancel
         </Button>
       </div>
@@ -44,7 +61,7 @@ export function ResetSandboxButton({ disabled, resetting, onReset }: ResetSandbo
   }
 
   return (
-    <Button variant="outline" disabled={disabled} onClick={() => setConfirming(true)}>
+    <Button ref={triggerRef} variant="outline" disabled={disabled} onClick={() => setConfirming(true)}>
       Reset sandbox
     </Button>
   );

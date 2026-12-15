@@ -6,7 +6,7 @@ export function MarketingBackground() {
       <div className="absolute inset-0 bg-background" />
 
       <div
-        className="absolute left-1/2 top-[-10%] h-[560px] w-[900px] -translate-x-1/2 opacity-[0.16]"
+        className="absolute left-1/2 top-[-10%] h-140 w-225 -translate-x-1/2 opacity-[0.16]"
         style={{
           background:
             "radial-gradient(closest-side, var(--primary), transparent 72%)",
@@ -15,7 +15,7 @@ export function MarketingBackground() {
       />
 
       <div
-        className="absolute left-1/2 top-[6%] h-[420px] w-[720px] -translate-x-1/2 opacity-[0.10]"
+        className="absolute left-1/2 top-[6%] h-105 w-180 -translate-x-1/2 opacity-[0.10]"
         style={{
           background:
             "radial-gradient(closest-side, #4f7cff, transparent 70%)",
@@ -23,7 +23,7 @@ export function MarketingBackground() {
         }}
       />
 
-      <GridBackdrop className="top-0 h-[900px]" />
+      <GridBackdrop className="top-0 h-225" />
 
       <div
         className="absolute inset-0 opacity-[0.035] mix-blend-overlay"
@@ -33,7 +33,7 @@ export function MarketingBackground() {
         }}
       />
 
-      <div className="absolute inset-x-0 bottom-0 h-64 bg-gradient-to-t from-background to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-64 bg-linear-to-t from-background to-transparent" />
     </div>
   );
 }

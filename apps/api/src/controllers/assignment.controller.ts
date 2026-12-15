@@ -13,6 +13,7 @@ export class AssignmentController {
       assignments,
       "Assignments fetched successfully",
     );
+    res.set("Cache-Control", "public, max-age=60");
     res.status(response.statusCode).json(response);
   });
 

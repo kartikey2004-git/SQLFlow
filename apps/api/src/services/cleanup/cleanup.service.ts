@@ -2,6 +2,7 @@ import { pool } from "@sql-learn/database";
 import { SubmissionRepository } from "../../repositories/submission.repository";
 import { getBoss, MAINTENANCE_QUEUE } from "../../queue/boss";
 import type { MaintenanceJobPayload } from "../../queue/types";
+import { MetricsRollupService, type RollupResult } from "../metrics/rollup.service";
 
 export class CleanupService {
   static async reconcileStaleSubmissions(staleMinutes = 5): Promise<{ reconciled: number }> {
@@ -23,6 +24,12 @@ export class CleanupService {
     return { deleted: r.rowCount ?? 0 };
   }
 
+  static async deleteExpiredAuthRows(): Promise<{ deleted: number }> {
+    const sessions = await pool.query(`DELETE FROM sessions WHERE expires_at < now()`);
+    const verifications = await pool.query(`DELETE FROM verifications WHERE expires_at < now()`);
+    return { deleted: (sessions.rowCount ?? 0) + (verifications.rowCount ?? 0) };
+  }
+
   static async enqueueSandboxMaintenance(daysToKeep: number): Promise<string | null> {
     const boss = await getBoss();
     const payload: MaintenanceJobPayload = { daysToKeep };
@@ -31,15 +38,21 @@ export class CleanupService {
 
   static async performFullCleanup(daysToKeep: number): Promise<{
     staleSubmissionsReconciled: number;
+    rollup: RollupResult;
     queryExecutionsDeleted: number;
+    expiredAuthRowsDeleted: number;
     sandboxMaintenanceJobId: string | null;
   }> {
     const { reconciled } = await this.reconcileStaleSubmissions();
+    const rollup = await MetricsRollupService.rollupRecentDays(daysToKeep);
     const { deleted } = await this.deleteOldQueryExecutions(daysToKeep);
+    const { deleted: expiredAuthRowsDeleted } = await this.deleteExpiredAuthRows();
     const sandboxMaintenanceJobId = await this.enqueueSandboxMaintenance(daysToKeep);
     return {
       staleSubmissionsReconciled: reconciled,
+      rollup,
       queryExecutionsDeleted: deleted,
+      expiredAuthRowsDeleted,
       sandboxMaintenanceJobId,
     };
   }

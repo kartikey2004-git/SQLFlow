@@ -1,30 +1,19 @@
 import type { HintResponse } from "@sql-learn/types";
 
-import { API_URL } from "@/lib/config";
-
-interface ApiEnvelope<T> {
-  success: boolean;
-  message: string;
-  data: T;
-}
-
-const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: { "Content-Type": "application/json", ...init?.headers },
-  });
-  const result: ApiEnvelope<T> = await response.json();
-  if (response.status === 501) {
-    throw new HintNotConfiguredError(result.message || "AI hints are not configured on this server");
-  }
-  if (!result.success) {
-    throw new Error(result.message || "Request failed");
-  }
-  return result.data;
-};
+import { apiRequest, ApiRequestError } from "./http";
 
 export class HintNotConfiguredError extends Error {}
+
+const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  try {
+    return await apiRequest<T>(path, init);
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.status === 501) {
+      throw new HintNotConfiguredError(err.message || "AI hints are not configured on this server");
+    }
+    throw err;
+  }
+};
 
 export const getHint = (assignmentId: number, userQuery: string): Promise<HintResponse> =>
   request("/hints", { method: "POST", body: JSON.stringify({ assignmentId, userQuery }) });

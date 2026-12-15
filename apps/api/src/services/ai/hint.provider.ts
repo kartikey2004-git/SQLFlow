@@ -19,7 +19,11 @@ export interface HintGenerationOutput {
   outputTokens: number;
 }
 
-const MODEL_ID = "gemini-3.7-flash";
+const DEFAULT_MODEL_ID = "gemini-3.7-flash";
+
+const webSearchEnabled = (): boolean => process.env.HINT_WEB_SEARCH?.trim().toLowerCase() === "true";
+
+const modelId = (): string => process.env.HINT_MODEL?.trim() || DEFAULT_MODEL_ID;
 
 const HintSchema = z.object({
   hintText: z
@@ -78,33 +82,36 @@ export const HintProvider = {
     }
 
     const promptContext = buildPromptContext(input);
+    const model = modelId();
 
-    const research = await generateText({
-      model: google(MODEL_ID),
-      tools: { google_search: google.tools.googleSearch({}) },
-      maxOutputTokens: 500,
-      system:
-        "You are researching SQL concepts to help write a short tutoring hint for a student. Search the web only if it would sharpen or verify your understanding of the relevant SQL feature - otherwise reason directly. Respond with brief working notes, not a final hint.",
-      prompt: promptContext,
-    });
+    const research = webSearchEnabled()
+      ? await generateText({
+          model: google(model),
+          tools: { google_search: google.tools.googleSearch({}) },
+          maxOutputTokens: 1500,
+          system:
+            "You are researching SQL concepts to help write a short tutoring hint for a student. Search the web only if it would sharpen or verify your understanding of the relevant SQL feature - otherwise reason directly. Respond with brief working notes, not a final hint.",
+          prompt: promptContext,
+        })
+      : null;
 
     const { object, usage } = await generateObject({
-      model: google(MODEL_ID),
+      model: google(model),
       schema: HintSchema,
-      maxOutputTokens: 300,
+      maxOutputTokens: 1500,
       system: SYSTEM_PROMPT,
       prompt: `${promptContext}
 <research_notes>
-${research.text || "(no additional research needed)"}
+${research?.text || "(no additional research needed)"}
 </research_notes>`,
     });
 
     return {
       hintText: object.hintText,
       conceptTag: object.conceptTag ?? null,
-      model: MODEL_ID,
-      inputTokens: (research.usage.inputTokens ?? 0) + (usage.inputTokens ?? 0),
-      outputTokens: (research.usage.outputTokens ?? 0) + (usage.outputTokens ?? 0),
+      model,
+      inputTokens: (research?.usage.inputTokens ?? 0) + (usage.inputTokens ?? 0),
+      outputTokens: (research?.usage.outputTokens ?? 0) + (usage.outputTokens ?? 0),
     };
   },
 };

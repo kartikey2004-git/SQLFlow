@@ -5,6 +5,8 @@ export const SANDBOX_QUEUE = "sandbox_jobs";
 
 export const MAINTENANCE_QUEUE = "sandbox_maintenance";
 
+export const POLL_INTERVAL_SECONDS = Number(process.env.PGBOSS_POLL_INTERVAL_SECONDS ?? 2);
+
 let bossInstance: PgBoss | null = null;
 let startPromise: Promise<PgBoss> | null = null;
 

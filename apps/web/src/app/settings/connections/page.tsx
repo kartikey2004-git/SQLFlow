@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Github, KeyRound, Mail } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@sql-learn/ui/components/button";
 import { Alert, AlertDescription } from "@sql-learn/ui/components/alert";
 import { Badge } from "@sql-learn/ui/components/badge";
+import { Skeleton } from "@/components/skeletons";
+import { InlineConfirm, SettingsSection } from "@/components/settings/settings-ui";
 
 interface LinkedAccount {
   id: string;
@@ -12,11 +15,13 @@ interface LinkedAccount {
   createdAt: Date;
 }
 
-const PROVIDER_LABELS: Record<string, string> = {
-  credential: "Email / Password",
-  google: "Google",
-  github: "GitHub",
-};
+const PROVIDERS = [
+  { id: "credential", label: "Email and password", description: "Sign in with your email address.", icon: KeyRound },
+  { id: "google", label: "Google", description: "One-click sign in with your Google account.", icon: Mail },
+  { id: "github", label: "GitHub", description: "One-click sign in with your GitHub account.", icon: Github },
+] as const;
+
+const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
 export default function ConnectionsSettingsPage() {
   const [accounts, setAccounts] = useState<LinkedAccount[] | null>(null);
@@ -24,12 +29,18 @@ export default function ConnectionsSettingsPage() {
   const [busyProviderId, setBusyProviderId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const { data, error: listError } = await authClient.listAccounts();
-    if (listError) {
-      setError(listError.message ?? "Failed to load connected accounts");
-      return;
+    try {
+      const { data, error: listError } = await authClient.listAccounts();
+      if (listError) {
+        setError(listError.message ?? "Failed to load sign-in methods");
+        setAccounts((prev) => prev ?? []);
+        return;
+      }
+      setAccounts(data ?? []);
+    } catch {
+      setError("Failed to load sign-in methods");
+      setAccounts((prev) => prev ?? []);
     }
-    setAccounts(data ?? []);
   }, []);
 
   useEffect(() => {
@@ -56,69 +67,99 @@ export default function ConnectionsSettingsPage() {
   const handleLink = async (provider: "google" | "github") => {
     setError(null);
     setBusyProviderId(provider);
-    await authClient.linkSocial({ provider, callbackURL: `${window.location.origin}/settings/connections` });
+    try {
+      const { error: linkError } = await authClient.linkSocial({
+        provider,
+        callbackURL: `${window.location.origin}/settings/connections`,
+      });
+      if (linkError) setError(linkError.message ?? "Failed to connect account");
+    } catch {
+      setError("Failed to connect account");
+    } finally {
+      setBusyProviderId(null);
+    }
   };
 
-  const connectedProviderIds = new Set((accounts ?? []).map((a) => a.providerId));
+  const byProvider = new Map((accounts ?? []).map((a) => [a.providerId, a]));
+  const isLastMethod = (accounts?.length ?? 0) <= 1;
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-lg font-medium text-neutral-900">Connected accounts</h2>
+    <div className="flex flex-col gap-6">
       {error && (
         <Alert variant="destructive">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-      {accounts === null ? (
-        <p className="text-sm text-neutral-500">Loading...</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {accounts.map((account) => (
-            <li
-              key={account.id}
-              className="flex items-center justify-between rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-neutral-900">
-                  {PROVIDER_LABELS[account.providerId] ?? account.providerId}
-                </span>
-                <Badge variant="secondary">Connected</Badge>
-              </div>
-              {account.providerId !== "credential" && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busyProviderId === account.providerId}
-                  onClick={() => handleUnlink(account.id, account.providerId)}
-                >
-                  Disconnect
-                </Button>
-              )}
-            </li>
-          ))}
 
-          {(["google", "github"] as const)
-            .filter((provider) => !connectedProviderIds.has(provider))
-            .map((provider) => (
-              <li
-                key={provider}
-                className="flex items-center justify-between rounded-md border border-dashed border-neutral-200 px-4 py-3"
-              >
-                <span className="text-sm text-neutral-500">{PROVIDER_LABELS[provider]}</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busyProviderId === provider}
-                  onClick={() => handleLink(provider)}
-                >
-                  Connect
-                </Button>
-              </li>
-            ))}
-        </ul>
-      )}
+      <SettingsSection
+        title="Sign-in methods"
+        description="Connect more than one so you can always get back in to your saved queries and progress."
+        footer={
+          accounts !== null && isLastMethod ? (
+            <span className="text-sm text-neutral-500">
+              Your only sign-in method can&apos;t be removed. Connect another one first.
+            </span>
+          ) : null
+        }
+      >
+        {accounts === null ? (
+          <div className="flex flex-col gap-3">
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        ) : (
+          <ul className="flex flex-col divide-y divide-neutral-100">
+            {PROVIDERS.map((provider) => {
+              const account = byProvider.get(provider.id);
+              const Icon = provider.icon;
+              const social = provider.id !== "credential";
+              return (
+                <li key={provider.id} className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center bg-neutral-100 text-neutral-600">
+                      <Icon className="size-5" aria-hidden="true" />
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-neutral-900">{provider.label}</span>
+                        {account && <Badge variant="secondary">Connected</Badge>}
+                      </div>
+                      <span className="text-xs text-neutral-500">
+                        {account
+                          ? `Added ${dateFormatter.format(new Date(account.createdAt))}`
+                          : provider.description}
+                      </span>
+                    </div>
+                  </div>
+
+                  {social &&
+                    (account ? (
+                      <InlineConfirm
+                        label="Disconnect"
+                        prompt={`Disconnect ${provider.label}?`}
+                        confirmLabel="Yes, disconnect"
+                        disabled={isLastMethod}
+                        busy={busyProviderId === provider.id}
+                        onConfirm={() => handleUnlink(account.id, provider.id)}
+                      />
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={busyProviderId === provider.id}
+                        onClick={() => handleLink(provider.id as "google" | "github")}
+                      >
+                        Connect
+                      </Button>
+                    ))}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SettingsSection>
     </div>
   );
 }

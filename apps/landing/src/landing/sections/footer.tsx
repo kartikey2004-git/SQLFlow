@@ -1,7 +1,7 @@
 import { footer } from "../data";
-import { AuthGuardLink } from "@/components/auth/auth-guard-link";
+import { ProductLink } from "@/landing/product-link";
 import { HashLink } from "./hash-link";
-import { Container, Icon } from "./primitives";
+import { Container } from "./primitives";
 
 export function MarketingFooter() {
   return (
@@ -49,12 +49,12 @@ export function MarketingFooter() {
                             {link.label}
                           </HashLink>
                         ) : (
-                          <AuthGuardLink
+                          <ProductLink
                             href={href}
                             className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                           >
                             {link.label}
-                          </AuthGuardLink>
+                          </ProductLink>
                         )}
                       </li>
                     );

@@ -5,7 +5,7 @@ const asyncHandler = (
     req: Request,
     res: Response,
     next: NextFunction,
-  ) => Promise<any>,
+  ) => Promise<unknown>,
 ) => {
   return (req: Request, res: Response, next: NextFunction) => {
     Promise.resolve(requestHandlerfn(req, res, next)).catch((error) => {

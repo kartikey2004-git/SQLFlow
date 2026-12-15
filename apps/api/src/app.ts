@@ -25,16 +25,20 @@ export const createApp = () => {
   }
   app.use(cors({ origin: corsOrigin, credentials: true }));
 
-  app.all("/auth/*splat", toNodeHandler(auth));
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
 
-  app.use(express.json());
   app.use(requestLogger);
 
   app.use((req, res, next) => {
     const start = process.hrtime.bigint();
     res.on("finish", () => {
       const durationSeconds = Number(process.hrtime.bigint() - start) / 1e9;
-      const route = req.route?.path ? `${req.baseUrl}${req.route.path}` : req.path;
+      const route = req.route?.path ? `${req.baseUrl}${req.route.path}` : "unmatched";
       httpRequestDuration.observe(
         { method: req.method, route, status_code: String(res.statusCode) },
         durationSeconds,
@@ -42,6 +46,10 @@ export const createApp = () => {
     });
     next();
   });
+
+  app.all("/auth/*splat", toNodeHandler(auth));
+
+  app.use(express.json());
 
   app.get("/livez", (_req, res) => {
     res.json({ ok: true });
@@ -82,6 +90,21 @@ export const createApp = () => {
 
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
     (req.log ?? logger).error({ err }, err.message);
+
+    const bodyErr = err as Error & { status?: number; statusCode?: number; type?: string };
+    const bodyStatus = bodyErr.status ?? bodyErr.statusCode;
+    if (
+      !(err instanceof ApiError) &&
+      typeof bodyErr.type === "string" &&
+      (bodyStatus === 400 || bodyStatus === 413)
+    ) {
+      return res.status(bodyStatus).json({
+        success: false,
+        message: bodyStatus === 413 ? "Request body too large" : "Invalid request body",
+        data: null,
+        errors: [],
+      });
+    }
 
     if (err instanceof ApiError) {
       return res.status(err.statusCode).json({

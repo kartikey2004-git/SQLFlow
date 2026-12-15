@@ -6,7 +6,7 @@ export interface ExpectedOutput {
 }
 
 export interface NormalizedRow {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface NormalizedResult {
@@ -18,7 +18,7 @@ export interface NormalizedResult {
 export class NormalizerService {
   private static readonly FLOAT_PRECISION = 6;
 
-  private static normalizeValue(value: any): any {
+  private static normalizeValue(value: unknown): unknown {
     if (value === null || value === undefined) {
       return null;
     }
@@ -54,21 +54,22 @@ export class NormalizerService {
     return value;
   }
 
-  private static normalizeRow(row: any): NormalizedRow {
+  private static normalizeRow(row: unknown): NormalizedRow {
     if (typeof row !== "object" || row === null) {
-      return row;
+      return row as NormalizedRow;
     }
 
+    const source = row as Record<string, unknown>;
     const normalized: NormalizedRow = {};
 
-    const sortedKeys = Object.keys(row)
+    const sortedKeys = Object.keys(source)
       .map((key) => key.toLowerCase())
       .sort();
 
     for (const key of sortedKeys) {
-      const originalKey = Object.keys(row).find((k) => k.toLowerCase() === key);
+      const originalKey = Object.keys(source).find((k) => k.toLowerCase() === key);
       if (originalKey) {
-        normalized[key] = this.normalizeValue(row[originalKey]);
+        normalized[key] = this.normalizeValue(source[originalKey]);
       }
     }
 

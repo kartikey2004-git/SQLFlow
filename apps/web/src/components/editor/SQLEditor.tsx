@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import type { OnMount } from "@monaco-editor/react";
+import type { SampleTable } from "@sql-learn/types";
+import { EditorSkeleton } from "@/components/skeletons";
 
 type MonacoEditorInstance = Parameters<OnMount>[0];
+type EditorModel = NonNullable<ReturnType<MonacoEditorInstance["getModel"]>>;
+type EditorPosition = NonNullable<ReturnType<MonacoEditorInstance["getPosition"]>>;
 
 interface SQLEditorProps {
   value: string;
@@ -13,10 +17,8 @@ interface SQLEditorProps {
   disabled?: boolean;
   placeholder?: string;
   ariaLabel?: string;
+  schema?: SampleTable[];
 }
-
-const SQL_KEYWORDS =
-  /^(SELECT|FROM|WHERE|AND|OR|NOT|IN|LIKE|BETWEEN|IS|NULL|DISTINCT|ALL|EXISTS|JOIN|INNER|LEFT|RIGHT|FULL|OUTER|ON|AS|GROUP|BY|HAVING|ORDER|ASC|DESC|LIMIT|OFFSET|UNION|INTERSECT|EXCEPT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|INDEX|DROP|ALTER|ADD|COLUMN|PRIMARY|KEY|FOREIGN|REFERENCES|UNIQUE|CHECK|DEFAULT|AUTO_INCREMENT|INT|INTEGER|SMALLINT|BIGINT|DECIMAL|NUMERIC|FLOAT|REAL|DOUBLE|CHAR|VARCHAR|TEXT|DATE|TIME|DATETIME|TIMESTAMP|BOOLEAN|BOOL)\b/i;
 
 const editorOptions = (disabled: boolean) => ({
   ariaLabel: "SQL query editor",
@@ -26,7 +28,7 @@ const editorOptions = (disabled: boolean) => ({
   minimap: { enabled: false },
   scrollBeyondLastLine: false,
   fontSize: 13,
-  fontFamily: "'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', 'Source Code Pro', monospace",
+  fontFamily: "var(--font-geist-mono), 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', 'Source Code Pro', monospace",
   lineNumbers: "on" as const,
   renderLineHighlight: "line" as const,
   automaticLayout: true,
@@ -58,13 +60,31 @@ export default function SQLEditor({
   disabled = false,
   placeholder = "Write your SQL query here...",
   ariaLabel = "SQL query editor",
+  schema,
 }: SQLEditorProps) {
   const editorRef = useRef<MonacoEditorInstance | null>(null);
   const onRunRef = useRef(onRun);
+  const schemaRef = useRef(schema);
+  const completionRef = useRef<{ dispose: () => void } | null>(null);
+  const [useFallback, setUseFallback] = useState(false);
+
+  useEffect(() => {
+    const query = window.matchMedia("(pointer: coarse) and (max-width: 768px)");
+    const update = () => setUseFallback(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     onRunRef.current = onRun;
   }, [onRun]);
+
+  useEffect(() => {
+    schemaRef.current = schema;
+  }, [schema]);
+
+  useEffect(() => () => completionRef.current?.dispose(), []);
 
   const options = useMemo(() => ({ ...editorOptions(disabled), ariaLabel }), [disabled, ariaLabel]);
 
@@ -72,27 +92,59 @@ export default function SQLEditor({
     (editor, monaco) => {
       editorRef.current = editor;
 
-      monaco.languages.register({ id: "sql" });
-      monaco.languages.setMonarchTokensProvider("sql", {
-        tokenizer: {
-          root: [
-            [SQL_KEYWORDS, "keyword"],
-            [/^(TRUE|FALSE|UNKNOWN)\b/i, "keyword"],
-            [/^[a-zA-Z_][a-zA-Z0-9_]*\s*\(/, "identifier"],
-            [/^[a-zA-Z_][a-zA-Z0-9_]*/, "identifier"],
-            [/^\s*--.*$/, "comment"],
-            [/^\s*\/\*/, "comment", "@comment"],
-            [/^\s*"[^"]*"/, "string"],
-            [/^\s*'[^']*'/, "string"],
-            [/^\s*\d+(\.\d+)?/, "number"],
-            [/^\s*[=<>!+\-*/%&|^~,]/, "operator"],
-            [/^\s*[(),;]/, "delimiter"],
-          ],
-          comment: [
-            [/[^/*]+/, "comment"],
-            [/\*\//, "comment", "@pop"],
-            [/[/*]/, "comment"],
-          ],
+      monaco.editor.defineTheme("sqlflow", {
+        base: "vs",
+        inherit: true,
+        rules: [
+          { token: "keyword.sql", foreground: "047857", fontStyle: "bold" },
+          { token: "operator.sql", foreground: "525252" },
+          { token: "string.sql", foreground: "0f766e" },
+          { token: "number.sql", foreground: "b45309" },
+          { token: "comment.sql", foreground: "737373", fontStyle: "italic" },
+          { token: "predefined.sql", foreground: "1d4ed8" },
+        ],
+        colors: {
+          "editor.background": "#ffffff",
+          "editor.lineHighlightBackground": "#f5fbf8",
+          "editorLineNumber.foreground": "#737373",
+          "editor.selectionBackground": "#05966933",
+        },
+      });
+      monaco.editor.setTheme("sqlflow");
+
+      completionRef.current?.dispose();
+      completionRef.current = monaco.languages.registerCompletionItemProvider("sql", {
+        provideCompletionItems: (model: EditorModel, position: EditorPosition) => {
+          const word = model.getWordUntilPosition(position);
+          const range = {
+            startLineNumber: position.lineNumber,
+            endLineNumber: position.lineNumber,
+            startColumn: word.startColumn,
+            endColumn: word.endColumn,
+          };
+          const tables = schemaRef.current ?? [];
+          const seen = new Set<string>();
+          const suggestions = [
+            ...tables.map((table) => ({
+              label: table.tableName,
+              kind: monaco.languages.CompletionItemKind.Struct,
+              insertText: table.tableName,
+              detail: "table",
+              range,
+            })),
+            ...tables.flatMap((table) =>
+              table.columns
+                .filter((column) => !seen.has(column.columnName) && seen.add(column.columnName))
+                .map((column) => ({
+                  label: column.columnName,
+                  kind: monaco.languages.CompletionItemKind.Field,
+                  insertText: column.columnName,
+                  detail: `${table.tableName}.${column.columnName} · ${column.dataType}`,
+                  range,
+                })),
+            ),
+          ];
+          return { suggestions };
         },
       });
 
@@ -102,27 +154,16 @@ export default function SQLEditor({
         keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
         run: () => onRunRef.current?.(),
       });
-
-      if (!editor.getValue() && placeholder) {
-        editor.createDecorationsCollection([
-          {
-            range: new monaco.Range(1, 1, 1, 1),
-            options: {
-              className: "editor-placeholder",
-              isWholeLine: true,
-              afterContentClassName: "editor-placeholder-content",
-            },
-          },
-        ]);
-      }
     },
-    [placeholder],
+    [],
   );
 
   useEffect(() => {
     const editor = editorRef.current;
-    if (editor && editor.getValue() !== value) {
-      editor.setValue(value);
+    const model = editor?.getModel();
+    if (editor && model && editor.getValue() !== value) {
+      editor.executeEdits("external-value", [{ range: model.getFullModelRange(), text: value }]);
+      editor.pushUndoStop();
     }
   }, [value]);
 
@@ -139,8 +180,32 @@ export default function SQLEditor({
     [onChange],
   );
 
+  if (useFallback) {
+    return (
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") onRun?.();
+        }}
+        readOnly={disabled}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        className="h-full w-full resize-none bg-white p-4 font-mono text-[13px] text-neutral-900 outline-none"
+      />
+    );
+  }
+
   return (
     <div className="sql-editor-wrapper">
+      {!value && placeholder && (
+        <div className="pointer-events-none absolute left-[62px] top-4 z-[1] font-mono text-[13px] italic text-neutral-500">
+          {placeholder}
+        </div>
+      )}
       <Editor
         height="100%"
         language="sql"
@@ -149,31 +214,13 @@ export default function SQLEditor({
         onMount={handleEditorDidMount}
         theme="vs"
         options={options}
-        loading={
-          <div className="flex h-full items-center justify-center text-sm text-neutral-500">Loading editor...</div>
-        }
+        loading={<EditorSkeleton />}
       />
       <style jsx>{`
         .sql-editor-wrapper {
           width: 100%;
           height: 100%;
           position: relative;
-        }
-
-        :global(.editor-placeholder) {
-          color: #a3a3a3;
-          font-style: italic;
-          pointer-events: none;
-        }
-
-        :global(.editor-placeholder-content) {
-          position: absolute;
-          top: 16px;
-          left: 16px;
-          color: #a3a3a3;
-          font-style: italic;
-          pointer-events: none;
-          z-index: 1;
         }
 
         :global(.monaco-editor) {
@@ -183,54 +230,6 @@ export default function SQLEditor({
         :global(.monaco-editor .monaco-editor-background),
         :global(.monaco-editor .margin) {
           background-color: #ffffff;
-        }
-
-        :global(.monaco-editor .current-line) {
-          background-color: #f5fbf8;
-          border: 0;
-        }
-
-        :global(.monaco-editor .line-numbers) {
-          color: #737373;
-        }
-
-        :global(.monaco-editor .cursor) {
-          background-color: #0a0a0a;
-        }
-
-        :global(.monaco-editor .keyword) {
-          color: #047857;
-          font-weight: 600;
-        }
-
-        :global(.monaco-editor .string) {
-          color: #0f766e;
-        }
-
-        :global(.monaco-editor .number) {
-          color: #b45309;
-        }
-
-        :global(.monaco-editor .comment) {
-          color: #737373;
-          font-style: italic;
-        }
-
-        :global(.monaco-editor .identifier) {
-          color: #0a0a0a;
-        }
-
-        :global(.monaco-editor .operator),
-        :global(.monaco-editor .delimiter) {
-          color: #525252;
-        }
-
-        :global(.monaco-editor .selected-text) {
-          background-color: rgba(5, 150, 105, 0.2);
-        }
-
-        :global(.monaco-editor .selection-highlight) {
-          background-color: rgba(5, 150, 105, 0.1);
         }
       `}</style>
     </div>

@@ -52,6 +52,11 @@ process.on("unhandledRejection", (reason) => {
   logger.error({ err: reason }, "Unhandled promise rejection");
 });
 
+process.on("uncaughtException", (err) => {
+  logger.error({ err }, "Uncaught exception");
+  process.exit(1);
+});
+
 main().catch((err) => {
   logger.error({ err }, "Failed to start API");
   process.exit(1);

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { useHydrated } from "@/lib/use-hydrated";
 import { useAuth } from "@/context/AuthContext";
 import {
   AuthDivider,
@@ -30,6 +31,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const ready = useHydrated();
 
   const invalid = error !== null;
   const passwordError =
@@ -74,7 +76,7 @@ export default function RegisterPage() {
 
   return (
     <AuthShell mode="register" title="Create your account" subtitle="Start practising SQL against real databases.">
-      <form className="flex flex-col gap-5" onSubmit={handleSubmit} aria-busy={submitting}>
+      <form method="post" className="flex flex-col gap-5" onSubmit={handleSubmit} aria-busy={submitting}>
         {error && <AuthError message={error} />}
 
         <AuthField id="displayName" label="Display name">
@@ -124,12 +126,13 @@ export default function RegisterPage() {
             minLength={MIN_PASSWORD_LENGTH}
             disabled={submitting}
             aria-invalid={passwordError || invalid ? true : undefined}
+            aria-describedby={passwordError ? "password-error" : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </AuthField>
 
-        <Button type="submit" size="lg" disabled={submitting || Boolean(passwordError)} className="h-10 w-full">
+        <Button type="submit" size="lg" disabled={submitting || !ready || Boolean(passwordError)} className="h-10 w-full">
           {submitting && <Loader2 className="animate-spin" />}
           {submitting ? "Creating account..." : "Create account"}
         </Button>

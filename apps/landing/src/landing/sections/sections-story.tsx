@@ -221,8 +221,6 @@ const bentoPlacement: Record<string, string> = {
 export function ProductDemoSection() {
   return (
     <Section id={product.id}>
-      <span id="how-it-works" className="sr-only" aria-hidden="true" />
-
       <Container>
         <SectionHeading
           eyebrow={product.eyebrow}
