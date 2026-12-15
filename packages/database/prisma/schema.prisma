@@ -26,6 +26,7 @@ model assignments {
   search_vector Unsupported("tsvector")? @default(dbgenerated("to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || COALESCE(description, ''::text)))"))
   users         users?                   @relation(fields: [created_by], references: [id], onUpdate: NoAction)
   attempts      attempts[]
+  app_jobs      app_jobs[]
   hint_requests hint_requests[]
   test_cases    test_cases[]
 
@@ -42,6 +43,8 @@ model attempts {
   completed_at          DateTime?          @db.Timestamptz(6)
   schema_name           String?            @unique
   schema_provisioned_at DateTime?          @db.Timestamptz(6)
+  sandbox_db            String?            @unique
+  sandbox_provisioned_at DateTime?         @db.Timestamptz(6)
   last_attempt_at       DateTime           @default(now()) @db.Timestamptz(6)
   created_at            DateTime           @default(now()) @db.Timestamptz(6)
   updated_at            DateTime           @default(now()) @db.Timestamptz(6)
@@ -95,6 +98,7 @@ model query_executions {
   sql_text      String
   status        String
   error_message String?
+  job_id        String?  @unique(map: "query_executions_job_id_unique_idx", where: raw("(job_id IS NOT NULL)")) @db.Uuid
   row_count     Int?
   duration_ms   Int?
   attempts      attempts @relation(fields: [attempt_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -128,6 +132,7 @@ model submissions {
   row_count          Int?
   error_message      String?
   submitted_at       DateTime             @default(now()) @db.Timestamptz(6)
+  job_id             String?              @unique(map: "submissions_job_id_unique_idx", where: raw("(job_id IS NOT NULL)")) @db.Uuid
   evaluation_results evaluation_results[]
   attempts           attempts             @relation(fields: [attempt_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
@@ -141,6 +146,7 @@ model test_cases {
   name                 String?
   expected_output_type String
   expected_output      Json
+  validation_sql       String?
   is_hidden            Boolean              @default(false)
   weight               Decimal              @default(1) @db.Decimal(5, 2)
   order_index          Int                  @default(0)
@@ -168,6 +174,7 @@ model users {
   attempts       attempts[]
   hint_requests  hint_requests[]
   sessions       sessions[]
+  app_jobs       app_jobs[]
 }
 
 model accounts {
@@ -199,4 +206,34 @@ model verifications {
   updated_at DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([identifier], map: "verifications_identifier_index")
+}
+
+model app_jobs {
+  id              String       @id @db.Uuid
+  user_id         BigInt
+  assignment_id   BigInt
+  type            String
+  payload         Json
+  state           String       @default("created")
+  output          Json?
+  idempotency_key String?
+  created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime     @default(now()) @db.Timestamptz(6)
+  users           users        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  assignments     assignments  @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
+  app_outbox      app_outbox[]
+
+  @@unique([user_id, idempotency_key], map: "app_jobs_user_id_idempotency_key_idx", where: raw("(idempotency_key IS NOT NULL)"))
+  @@unique([user_id], map: "app_jobs_one_active_per_user_idx", where: raw("(state = ANY (ARRAY['created'::text, 'active'::text]))"))
+}
+
+model app_outbox {
+  id           String    @id @db.Uuid
+  job_id       String    @db.Uuid
+  event_name   String
+  published_at DateTime? @db.Timestamptz(6)
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+  app_jobs     app_jobs  @relation(fields: [job_id], references: [id], onDelete: Cascade)
+
+  @@index([created_at], map: "app_outbox_unpublished_idx", where: raw("(published_at IS NULL)"))
 }

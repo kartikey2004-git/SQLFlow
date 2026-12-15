@@ -15,7 +15,6 @@ CREATE TABLE "assignments" (
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deleted_at" TIMESTAMPTZ(6),
-    "search_vector" tsvector DEFAULT to_tsvector('english'::regconfig, ((COALESCE(title, ''::text) || ' '::text) || COALESCE(description, ''::text))),
 
     CONSTRAINT "assignments_pkey" PRIMARY KEY ("id")
 );
@@ -139,8 +138,6 @@ CREATE UNIQUE INDEX "assignments_public_id_key" ON "assignments"("public_id");
 
 CREATE UNIQUE INDEX "assignments_slug_unique_idx" ON "assignments"("slug") WHERE ((deleted_at IS NULL) AND (slug IS NOT NULL));
 
-CREATE INDEX "assignments_search_vector_index" ON "assignments" USING GIN ("search_vector");
-
 CREATE UNIQUE INDEX "attempts_schema_name_key" ON "attempts"("schema_name");
 
 CREATE UNIQUE INDEX "attempts_user_assignment_unique" ON "attempts"("user_id", "assignment_id");
@@ -187,8 +184,6 @@ ALTER TABLE "submissions" ADD CONSTRAINT "submissions_attempt_id_fkey" FOREIGN K
 
 ALTER TABLE "test_cases" ADD CONSTRAINT "test_cases_assignment_id_fkey" FOREIGN KEY ("assignment_id") REFERENCES "assignments"("id") ON DELETE CASCADE ON UPDATE NO ACTION;
 
-
-
 ALTER TABLE "users" ADD CONSTRAINT "users_role_check" CHECK (role IN ('student', 'instructor', 'admin'));
 
 ALTER TABLE "assignments" ADD CONSTRAINT "assignments_difficulty_check" CHECK (difficulty IN ('easy', 'medium', 'hard'));
@@ -205,11 +200,11 @@ ALTER TABLE "submissions" ADD CONSTRAINT "submissions_status_check" CHECK (statu
 
 CREATE UNIQUE INDEX users_email_lower_unique_idx ON users (lower(email)) WHERE deleted_at IS NULL;
 
-ALTER TABLE "assignments" DROP COLUMN "search_vector";
 ALTER TABLE assignments ADD COLUMN search_vector tsvector
   GENERATED ALWAYS AS (
     to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, ''))
   ) STORED;
+CREATE INDEX "assignments_search_vector_index" ON "assignments" USING GIN ("search_vector");
 
 CREATE OR REPLACE FUNCTION "set_updated_at"()
   RETURNS trigger
