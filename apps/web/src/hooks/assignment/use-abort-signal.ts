@@ -6,6 +6,7 @@ export function useAbortSignal(): () => AbortSignal | undefined {
   useEffect(() => {
     const controller = new AbortController();
     controllerRef.current = controller;
+
     return () => controller.abort();
   }, []);
 

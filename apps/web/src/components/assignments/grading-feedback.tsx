@@ -58,6 +58,7 @@ export function GradingFeedback({ result, testCases, nextAssignmentId }: Grading
             const label = r.isHidden
               ? `Hidden test ${++hiddenSeen}`
               : (entry?.test.name ?? `Test case ${(entry?.index ?? 0) + 1}`);
+
             return (
               <li key={r.testCaseId} className="flex items-start gap-3 px-4 py-3">
                 {r.passed ? (

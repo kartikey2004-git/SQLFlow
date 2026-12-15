@@ -23,19 +23,24 @@ export function useDraftAutosave({
       latest.current.saved = query;
       save({ lastQuery: query });
     }, DEBOUNCE_MS);
+
     return () => clearTimeout(timeout);
   }, [query, assignmentId, userId, save]);
 
   useEffect(() => {
     if (!assignmentId || !userId) return;
+
     const flush = () => {
       const { query: pending, saved } = latest.current;
+
       if (pending.trim() && pending !== saved) {
         latest.current.saved = pending;
         updateProgress(assignmentId, { lastQuery: pending }).catch(() => {});
       }
     };
+
     window.addEventListener("beforeunload", flush);
+
     return () => {
       window.removeEventListener("beforeunload", flush);
       flush();

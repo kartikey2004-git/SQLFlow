@@ -73,6 +73,7 @@ export default function SQLEditor({
     const update = () => setUseFallback(query.matches);
     update();
     query.addEventListener("change", update);
+
     return () => query.removeEventListener("change", update);
   }, []);
 
@@ -110,6 +111,7 @@ export default function SQLEditor({
           "editor.selectionBackground": "#05966933",
         },
       });
+
       monaco.editor.setTheme("sqlflow");
 
       completionRef.current?.dispose();
@@ -122,6 +124,7 @@ export default function SQLEditor({
             startColumn: word.startColumn,
             endColumn: word.endColumn,
           };
+
           const tables = schemaRef.current ?? [];
           const seen = new Set<string>();
           const suggestions = [
@@ -144,6 +147,7 @@ export default function SQLEditor({
                 })),
             ),
           ];
+
           return { suggestions };
         },
       });
@@ -161,6 +165,7 @@ export default function SQLEditor({
   useEffect(() => {
     const editor = editorRef.current;
     const model = editor?.getModel();
+
     if (editor && model && editor.getValue() !== value) {
       editor.executeEdits("external-value", [{ range: model.getFullModelRange(), text: value }]);
       editor.pushUndoStop();
@@ -170,6 +175,7 @@ export default function SQLEditor({
   useEffect(() => {
     const handleResize = () => editorRef.current?.layout();
     window.addEventListener("resize", handleResize);
+
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 

@@ -21,8 +21,10 @@ export function useSandbox(
   useEffect(() => {
     if (!assignmentId || !userId) return;
     let cancelled = false;
+
     (async () => {
       setState((s) => ({ ...s, loading: true, error: null }));
+
       try {
         await initSandbox(assignmentId, undefined, getSignal());
         if (!cancelled) setState({ loading: false, ready: true, error: null });
@@ -36,6 +38,7 @@ export function useSandbox(
         }
       }
     })();
+
     return () => {
       cancelled = true;
     };
@@ -44,6 +47,7 @@ export function useSandbox(
   useEffect(() => {
     if (!state.loading) return;
     const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+
     return () => {
       clearTimeout(timer);
       setSlow(false);

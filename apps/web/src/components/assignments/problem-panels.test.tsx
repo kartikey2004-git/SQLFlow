@@ -71,6 +71,7 @@ describe("TestsPanel", () => {
     render(
       <TestsPanel testCases={[{ id: 1, name: "Count", isHidden: false, expectedOutput: { type: "count", value: 42 } }]} />,
     );
+
     expect(screen.getByText("42")).toBeInTheDocument();
   });
 

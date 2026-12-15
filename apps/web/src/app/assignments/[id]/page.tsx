@@ -115,6 +115,7 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
     enabled: assignmentId !== null && !invalidId,
     retry: (failureCount, error) => failureCount < 1 && !/not found/i.test(error.message),
   });
+
   const assignment = assignmentQuery.data ?? null;
 
   const listQuery = useQuery({
@@ -149,6 +150,7 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
     onSandboxReset: sandbox.markReady,
     onReveal: revealResults,
   });
+
   const { busy, executeMutation, gradeMutation, resetMutation, hintMutation, executePhase, gradePhase, hintNotConfigured } = runner;
   const { reset: resetHint } = hintMutation;
   const sandboxLoading = sandbox.loading;
@@ -190,6 +192,7 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
     hintMutation.error && !(hintMutation.error instanceof HintNotConfiguredError)
       ? hintMutation.error.message
       : null;
+
   const queryResult = executeMutation.data ?? null;
   const queryError = executeMutation.error?.message ?? null;
   const resetError = resetMutation.error?.message ?? null;

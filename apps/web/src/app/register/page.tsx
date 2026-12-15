@@ -26,6 +26,7 @@ export default function RegisterPage() {
   useEffect(() => {
     if (!authLoading && user) router.replace("/assignments");
   }, [authLoading, user, router]);
+
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,16 +45,20 @@ export default function RegisterPage() {
     if (passwordError) return;
     setError(null);
     setSubmitting(true);
+
     try {
       const { error: signUpError } = await authClient.signUp.email({
         email,
         password,
         name: displayName,
       });
+
       if (signUpError) {
         setError(signUpError.message ?? "Could not create your account. Try a different email.");
+
         return;
       }
+
       await refresh();
       router.push("/assignments");
     } catch {
@@ -65,6 +70,7 @@ export default function RegisterPage() {
 
   const handleSocial = async (provider: "google" | "github") => {
     setError(null);
+
     try {
       await authClient.signIn.social({ provider, callbackURL: `${window.location.origin}/assignments` });
     } catch {

@@ -8,13 +8,16 @@ const formatCell = (value: unknown) => {
   if (value === null || value === undefined) {
     return <span className="italic text-neutral-500">NULL</span>;
   }
+
   if (value === "") return <span className="text-neutral-500">&quot;&quot;</span>;
   if (typeof value === "object") return JSON.stringify(value);
+
   return String(value);
 };
 
 function StatementPanel({ statement }: { statement: StatementResult }) {
   const failed = Boolean(statement.error);
+
   return (
     <div className={cn("border", failed ? "border-red-200 bg-red-50" : "border-neutral-200 bg-white")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-inherit px-3 py-2 font-mono text-xs text-neutral-600">

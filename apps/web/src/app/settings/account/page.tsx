@@ -19,6 +19,7 @@ type Status = { kind: "ok" | "error"; message: string } | null;
 
 function StatusLine({ status }: { status: Status }) {
   if (!status) return <span />;
+
   return status.kind === "ok" ? (
     <span role="status" className="flex items-center gap-1.5 text-sm text-emerald-700">
       <Check className="size-4" />
@@ -64,6 +65,7 @@ export default function AccountSettingsPage() {
     queryFn: getAllProgress,
     enabled: Boolean(user),
   });
+
   const entries = progressQuery.data ?? [];
   const solved = entries.filter((e) => e.progress.isCompleted).length;
   const attempted = entries.filter((e) => e.progress.attemptCount > 0).length;
@@ -79,6 +81,7 @@ export default function AccountSettingsPage() {
       .catch(() => {
         if (!cancelled) setHasPassword(true);
       });
+
     return () => {
       cancelled = true;
     };
@@ -90,13 +93,18 @@ export default function AccountSettingsPage() {
   const handleNameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setNameStatus(null);
+
     if (!trimmedName) {
       setNameStatus({ kind: "error", message: "Display name is required" });
+
       return;
     }
+
     setNameSubmitting(true);
+
     try {
       const { error } = await authClient.updateUser({ name: trimmedName });
+
       if (error) {
         setNameStatus({ kind: "error", message: error.message ?? "Failed to update name" });
       } else {
@@ -112,12 +120,14 @@ export default function AccountSettingsPage() {
     e.preventDefault();
     setPasswordStatus(null);
     setPasswordSubmitting(true);
+
     try {
       const { error } = await authClient.changePassword({
         currentPassword,
         newPassword,
         revokeOtherSessions: true,
       });
+
       if (error) {
         setPasswordStatus({ kind: "error", message: error.message ?? "Failed to change password" });
       } else {
@@ -133,12 +143,16 @@ export default function AccountSettingsPage() {
   const handleDelete = async () => {
     setDeleteError(null);
     setDeleteSubmitting(true);
+
     try {
       const { error } = await authClient.deleteUser({ password: deletePassword });
+
       if (error) {
         setDeleteError(error.message ?? "Failed to delete account");
+
         return;
       }
+
       await logout();
       router.push("/login");
     } finally {

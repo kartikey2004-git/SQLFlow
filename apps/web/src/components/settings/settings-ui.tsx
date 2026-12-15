@@ -123,5 +123,6 @@ export function relativeTime(date: Date | string): string {
   if (abs < 3600) return relativeFormatter.format(Math.round(diffSeconds / 60), "minute");
   if (abs < 86_400) return relativeFormatter.format(Math.round(diffSeconds / 3600), "hour");
   if (abs < 86_400 * 30) return relativeFormatter.format(Math.round(diffSeconds / 86_400), "day");
+
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(date));
 }

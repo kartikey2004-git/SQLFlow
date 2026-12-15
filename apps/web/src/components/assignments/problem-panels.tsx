@@ -10,6 +10,7 @@ const SAMPLE_ROW_LIMIT = 5;
 const formatCell = (value: unknown) => {
   if (value === null || value === undefined) return <span className="italic text-neutral-500">NULL</span>;
   if (typeof value === "object") return JSON.stringify(value);
+
   return String(value);
 };
 
@@ -95,6 +96,7 @@ export function SchemaPanel({ tables }: { tables: SampleTable[] }) {
   if (tables.length === 0) {
     return <p className="text-sm text-neutral-500">No schema available for this assignment.</p>;
   }
+
   return (
     <div className="flex flex-col divide-y divide-neutral-100">
       {tables.map((table) => (
@@ -111,6 +113,7 @@ function ExpectedOutputView({ expected }: { expected: NonNullable<VisibleTestCas
 
   if (isRowArray(value)) {
     const columns = Object.keys(value[0]);
+
     return (
       <div className="max-h-56 overflow-auto border border-neutral-200 bg-white">
         <Table>
@@ -151,6 +154,7 @@ export function TestsPanel({ testCases }: { testCases: AssignmentDetail["testCas
   if (testCases.length === 0) {
     return <p className="text-sm text-neutral-500">No test cases for this assignment.</p>;
   }
+
   const hiddenCount = testCases.filter((t) => t.isHidden).length;
 
   return (

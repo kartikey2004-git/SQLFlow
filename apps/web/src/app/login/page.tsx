@@ -22,6 +22,7 @@ const safeNext = (path: string | null) =>
 
 const absoluteCallback = (path: string) => {
   const url = new URL(path, window.location.origin);
+
   return url.origin === window.location.origin ? url.toString() : `${window.location.origin}/assignments`;
 };
 
@@ -46,12 +47,16 @@ function LoginForm() {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+
     try {
       const { error: signInError } = await authClient.signIn.email({ email, password });
+
       if (signInError) {
         setError(signInError.message ?? "Failed to log in. Check your email and password.");
+
         return;
       }
+
       await refresh();
       router.push(nextPath);
     } catch {
@@ -63,6 +68,7 @@ function LoginForm() {
 
   const handleSocial = async (provider: "google" | "github") => {
     setError(null);
+
     try {
       await authClient.signIn.social({ provider, callbackURL: absoluteCallback(nextPath) });
     } catch {

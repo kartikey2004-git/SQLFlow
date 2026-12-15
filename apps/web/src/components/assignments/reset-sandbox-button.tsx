@@ -22,6 +22,7 @@ export function ResetSandboxButton({ disabled, resetting, onReset }: ResetSandbo
     } else if (wasConfirming.current) {
       triggerRef.current?.focus();
     }
+
     wasConfirming.current = confirming;
   }, [confirming]);
 

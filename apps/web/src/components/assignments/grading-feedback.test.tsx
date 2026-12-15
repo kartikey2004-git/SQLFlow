@@ -74,6 +74,7 @@ describe("GradingFeedback", () => {
         nextAssignmentId={null}
       />,
     );
+
     expect(screen.queryByRole("link", { name: /next problem/i })).not.toBeInTheDocument();
   });
 });

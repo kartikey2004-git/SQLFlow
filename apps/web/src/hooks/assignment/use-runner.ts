@@ -1,13 +1,20 @@
 import { useState } from "react";
+import { useRealtime } from "inngest/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { JobStatus } from "@sql-learn/types";
-import { executeQuery, gradeSubmission, resetSandbox } from "@/services/sandbox.service";
+import {
+  executeQuery,
+  gradeSubmission,
+  resetSandbox,
+} from "@/services/sandbox.service";
 import { getHint, HintNotConfiguredError } from "@/services/hint.service";
+import { asJobStatus, jobChannel, jobToken } from "@/lib/job-realtime";
 
 export type JobPhase = "queued" | "running" | null;
 export type ResultKind = "output" | "submission" | "hint";
 
-const toPhase = (status: JobStatus): JobPhase => (status.state === "active" ? "running" : "queued");
+const toPhase = (status: JobStatus): JobPhase =>
+  status.state === "active" ? "running" : "queued";
 
 interface RunnerOptions {
   assignmentId: number;
@@ -15,7 +22,10 @@ interface RunnerOptions {
   query: string;
   sandboxReady: boolean;
   getSignal: () => AbortSignal | undefined;
-  recordAttempt: (updates: { lastQuery: string; incrementAttempt: boolean }) => void;
+  recordAttempt: (updates: {
+    lastQuery: string;
+    incrementAttempt: boolean;
+  }) => void;
   onSandboxReset: () => void;
   onReveal: (kind: ResultKind) => void;
 }
@@ -34,13 +44,50 @@ export function useRunner({
   const [executePhase, setExecutePhase] = useState<JobPhase>(null);
   const [gradePhase, setGradePhase] = useState<JobPhase>(null);
   const [hintNotConfigured, setHintNotConfigured] = useState(false);
+  const [executeJobId, setExecuteJobId] = useState<string | null>(null);
+  const [gradeJobId, setGradeJobId] = useState<string | null>(null);
+  const executeRealtime = useRealtime({
+    channel: executeJobId ? jobChannel({ jobId: executeJobId }) : undefined,
+    topics: ["status"],
+    token: executeJobId ? () => jobToken(executeJobId) : undefined,
+    enabled: !!executeJobId,
+  });
+
+  const gradeRealtime = useRealtime({
+    channel: gradeJobId ? jobChannel({ jobId: gradeJobId }) : undefined,
+    topics: ["status"],
+    token: gradeJobId ? () => jobToken(gradeJobId) : undefined,
+    enabled: !!gradeJobId,
+  });
+
+  const executeLiveStatus = asJobStatus(
+    executeRealtime.messages.byTopic.status?.data,
+  );
+
+  const gradeLiveStatus = asJobStatus(
+    gradeRealtime.messages.byTopic.status?.data,
+  );
 
   const executeMutation = useMutation({
-    mutationFn: (sql: string) => executeQuery(assignmentId, sql, (s) => setExecutePhase(toPhase(s)), getSignal()),
+    mutationFn: (sql: string) =>
+      executeQuery(
+        assignmentId,
+        sql,
+        (s) => setExecutePhase(toPhase(s)),
+        getSignal(),
+        setExecuteJobId,
+      ),
   });
 
   const gradeMutation = useMutation({
-    mutationFn: (sql: string) => gradeSubmission(assignmentId, sql, (s) => setGradePhase(toPhase(s)), getSignal()),
+    mutationFn: (sql: string) =>
+      gradeSubmission(
+        assignmentId,
+        sql,
+        (s) => setGradePhase(toPhase(s)),
+        getSignal(),
+        setGradeJobId,
+      ),
   });
 
   const resetMutation = useMutation({
@@ -49,7 +96,9 @@ export function useRunner({
       executeMutation.reset();
       gradeMutation.reset();
       onSandboxReset();
-      queryClient.invalidateQueries({ queryKey: ["progress", userId, assignmentId] });
+      queryClient.invalidateQueries({
+        queryKey: ["progress", userId, assignmentId],
+      });
     },
   });
 
@@ -58,7 +107,10 @@ export function useRunner({
   });
 
   const busy =
-    !sandboxReady || resetMutation.isPending || executeMutation.isPending || gradeMutation.isPending;
+    !sandboxReady ||
+    resetMutation.isPending ||
+    executeMutation.isPending ||
+    gradeMutation.isPending;
 
   const run = () => {
     if (!query.trim() || busy) return;
@@ -66,8 +118,12 @@ export function useRunner({
     onReveal("output");
     setExecutePhase("queued");
     executeMutation.mutate(query, {
-      onSuccess: () => recordAttempt({ lastQuery: query, incrementAttempt: true }),
-      onSettled: () => setExecutePhase(null),
+      onSuccess: () =>
+        recordAttempt({ lastQuery: query, incrementAttempt: true }),
+      onSettled: () => {
+        setExecutePhase(null);
+        setExecuteJobId(null);
+      },
     });
   };
 
@@ -79,9 +135,15 @@ export function useRunner({
     gradeMutation.mutate(query, {
       onSuccess: (result) => {
         recordAttempt({ lastQuery: query, incrementAttempt: true });
-        if (result.passed) queryClient.invalidateQueries({ queryKey: ["progress", userId, assignmentId] });
+        if (result.passed)
+          queryClient.invalidateQueries({
+            queryKey: ["progress", userId, assignmentId],
+          });
       },
-      onSettled: () => setGradePhase(null),
+      onSettled: () => {
+        setGradePhase(null);
+        setGradeJobId(null);
+      },
     });
   };
 
@@ -102,8 +164,9 @@ export function useRunner({
     gradeMutation,
     resetMutation,
     hintMutation,
-    executePhase,
-    gradePhase,
+    executePhase:
+      executeLiveStatus?.state === "active" ? "running" : executePhase,
+    gradePhase: gradeLiveStatus?.state === "active" ? "running" : gradePhase,
     hintNotConfigured,
     run,
     submit,

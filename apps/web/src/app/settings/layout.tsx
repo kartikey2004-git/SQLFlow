@@ -92,6 +92,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
           <nav aria-label="Settings" className="grid grid-cols-3 gap-1 md:flex md:flex-col">
             {TABS.map((tab) => {
               const active = pathname === tab.href;
+
               return (
                 <Link
                   key={tab.href}

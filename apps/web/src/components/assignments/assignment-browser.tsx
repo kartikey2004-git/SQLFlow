@@ -55,14 +55,17 @@ function StatusBadge({ status }: { status: Status }) {
       </span>
     );
   }
+
   if (status === "attempted") {
     return <span className="text-xs font-medium text-amber-700">In progress</span>;
   }
+
   return <span className="text-xs text-neutral-400">Not started</span>;
 }
 
 function DifficultyPill({ difficulty }: { difficulty: Difficulty }) {
   const style = difficultyStyles[difficulty];
+
   return (
     <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${style.className}`}>
       {style.label}
@@ -82,16 +85,20 @@ export function AssignmentBrowser({ assignments }: { assignments: AssignmentSumm
     queryFn: getAllProgress,
     enabled: Boolean(user),
   });
+
   const signedIn = Boolean(user);
 
   const statusById = useMemo(() => {
     const map = new Map<number, Status>();
+
     for (const entry of progressQuery.data ?? []) {
       if (entry.progress.isCompleted) map.set(entry.assignmentId, "solved");
       else if (entry.progress.attemptCount > 0) map.set(entry.assignmentId, "attempted");
     }
+
     return map;
   }, [progressQuery.data]);
+
   const statusOf = (id: number): Status => statusById.get(id) ?? "todo";
 
   const summary = useMemo(() => {
@@ -100,10 +107,12 @@ export function AssignmentBrowser({ assignments }: { assignments: AssignmentSumm
       medium: { solved: 0, total: 0 },
       hard: { solved: 0, total: 0 },
     };
+
     for (const assignment of assignments) {
       levels[assignment.difficulty].total += 1;
       if (statusById.get(assignment.id) === "solved") levels[assignment.difficulty].solved += 1;
     }
+
     return levels;
   }, [assignments, statusById]);
 
@@ -111,7 +120,9 @@ export function AssignmentBrowser({ assignments }: { assignments: AssignmentSumm
     const entries = (progressQuery.data ?? []).filter(
       (e) => !e.progress.isCompleted && e.progress.attemptCount > 0 && assignments.some((a) => a.id === e.assignmentId),
     );
+
     entries.sort((a, b) => b.progress.lastAttemptAt.localeCompare(a.progress.lastAttemptAt));
+
     return entries[0] ?? null;
   }, [progressQuery.data, assignments]);
 
@@ -121,11 +132,13 @@ export function AssignmentBrowser({ assignments }: { assignments: AssignmentSumm
       if (filter !== "all" && assignment.difficulty !== filter) return false;
       if (statusFilter !== "all" && (statusById.get(assignment.id) ?? "todo") !== statusFilter) return false;
       if (!needle) return true;
+
       return (
         assignment.title.toLowerCase().replace(/\s+/g, " ").includes(needle) ||
         assignment.question.toLowerCase().replace(/\s+/g, " ").includes(needle)
       );
     });
+
     return filtered.sort((a, b) => {
       switch (sort) {
         case "oldest":
@@ -158,6 +171,7 @@ export function AssignmentBrowser({ assignments }: { assignments: AssignmentSumm
             {(["easy", "medium", "hard"] as const).map((level) => {
               const { solved, total } = summary[level];
               const pct = total === 0 ? 0 : Math.round((solved / total) * 100);
+
               return (
                 <div key={level} className="flex flex-col gap-2 bg-white px-5 py-4">
                   <span className="text-xs uppercase tracking-wider text-neutral-500">{difficultyStyles[level].label}</span>

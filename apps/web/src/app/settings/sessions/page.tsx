@@ -33,6 +33,7 @@ const describeUserAgent = (userAgent?: string | null): { name: string; kind: Dev
           : /Safari\//.test(userAgent)
             ? "Safari"
             : "Browser";
+
   const os = /Windows/.test(userAgent)
     ? "Windows"
     : /Android/.test(userAgent)
@@ -44,11 +45,13 @@ const describeUserAgent = (userAgent?: string | null): { name: string; kind: Dev
           : /Linux/.test(userAgent)
             ? "Linux"
             : null;
+
   const kind: DeviceKind = /iPad|Tablet/.test(userAgent)
     ? "tablet"
     : /iPhone|Android.*Mobile|Mobile/.test(userAgent)
       ? "mobile"
       : "desktop";
+
   return { name: os ? `${browser} on ${os}` : browser, kind };
 };
 
@@ -68,16 +71,22 @@ export default function SessionsSettingsPage() {
         authClient.getSession(),
         authClient.listSessions(),
       ]);
+
       setCurrentToken(session?.session.token ?? null);
+
       if (listError) {
         if (listError.status === 401) {
           router.replace("/login?next=/settings/sessions");
+
           return;
         }
+
         setError(listError.message ?? "Failed to load sessions");
         setSessions((prev) => prev ?? []);
+
         return;
       }
+
       setSessions(list ?? []);
     } catch {
       setError("Failed to load sessions");
@@ -94,12 +103,16 @@ export default function SessionsSettingsPage() {
   const handleRevoke = async (token: string) => {
     setError(null);
     setBusyToken(token);
+
     try {
       const { error: revokeError } = await authClient.revokeSession({ token });
+
       if (revokeError) {
         setError(revokeError.message ?? "Failed to sign out that device");
+
         return;
       }
+
       await load();
     } finally {
       setBusyToken(null);
@@ -109,12 +122,16 @@ export default function SessionsSettingsPage() {
   const handleRevokeOthers = async () => {
     setError(null);
     setRevokingOthers(true);
+
     try {
       const { error: revokeError } = await authClient.revokeOtherSessions();
+
       if (revokeError) {
         setError(revokeError.message ?? "Failed to sign out other devices");
+
         return;
       }
+
       await load();
     } finally {
       setRevokingOthers(false);
@@ -124,8 +141,10 @@ export default function SessionsSettingsPage() {
   const ordered = [...(sessions ?? [])].sort((a, b) => {
     if (a.token === currentToken) return -1;
     if (b.token === currentToken) return 1;
+
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
   });
+
   const otherCount = ordered.filter((s) => s.token !== currentToken).length;
 
   return (
@@ -171,6 +190,7 @@ export default function SessionsSettingsPage() {
               const isCurrent = session.token === currentToken;
               const { name, kind } = describeUserAgent(session.userAgent);
               const Icon = deviceIcons[kind];
+
               return (
                 <li key={session.id} className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
                   <div className="flex min-w-0 items-center gap-3">

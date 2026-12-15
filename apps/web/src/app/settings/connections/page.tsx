@@ -31,11 +31,14 @@ export default function ConnectionsSettingsPage() {
   const load = useCallback(async () => {
     try {
       const { data, error: listError } = await authClient.listAccounts();
+
       if (listError) {
         setError(listError.message ?? "Failed to load sign-in methods");
         setAccounts((prev) => prev ?? []);
+
         return;
       }
+
       setAccounts(data ?? []);
     } catch {
       setError("Failed to load sign-in methods");
@@ -52,12 +55,16 @@ export default function ConnectionsSettingsPage() {
   const handleUnlink = async (accountId: string, providerId: string) => {
     setError(null);
     setBusyProviderId(providerId);
+
     try {
       const { error: unlinkError } = await authClient.unlinkAccount({ accountId });
+
       if (unlinkError) {
         setError(unlinkError.message ?? "Failed to disconnect");
+
         return;
       }
+
       await load();
     } finally {
       setBusyProviderId(null);
@@ -67,11 +74,13 @@ export default function ConnectionsSettingsPage() {
   const handleLink = async (provider: "google" | "github") => {
     setError(null);
     setBusyProviderId(provider);
+
     try {
       const { error: linkError } = await authClient.linkSocial({
         provider,
         callbackURL: `${window.location.origin}/settings/connections`,
       });
+
       if (linkError) setError(linkError.message ?? "Failed to connect account");
     } catch {
       setError("Failed to connect account");
@@ -114,6 +123,7 @@ export default function ConnectionsSettingsPage() {
               const account = byProvider.get(provider.id);
               const Icon = provider.icon;
               const social = provider.id !== "credential";
+
               return (
                 <li key={provider.id} className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
                   <div className="flex min-w-0 items-center gap-3">
