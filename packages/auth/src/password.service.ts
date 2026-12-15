@@ -10,6 +10,7 @@ const SALT_LENGTH = 16;
 export const PasswordService = {
   async hash(plainPassword: string): Promise<string> {
     const salt = randomBytes(SALT_LENGTH);
+
     return argon2id({
       password: plainPassword,
       salt,
