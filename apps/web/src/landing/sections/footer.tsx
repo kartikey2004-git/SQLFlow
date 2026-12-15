@@ -37,7 +37,7 @@ export function MarketingFooter() {
                 </p>
                 <ul className="flex flex-col gap-2.5">
                   {column.links.map((link) => {
-                    const href = link.href === "#waitlist" ? "/assignments" : link.href;
+                    const href = link.href;
 
                     return (
                       <li key={link.label}>

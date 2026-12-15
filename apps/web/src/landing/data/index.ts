@@ -17,16 +17,16 @@ export const hero = {
     line3: "against live databases.",
   },
   description:
-    "SqlFlow gives you your own PostgreSQL 17 database for every challenge, with graded feedback and no setup. Write the query, run it, and learn from the result.",
+    "SqlFlow gives you your own PostgreSQL database for every challenge, with graded feedback and no setup. Write the query, run it, and learn from the result.",
   primaryCta: { label: "Start practising free", icon: "arrow-right" },
   secondaryCta: { label: "See how it works", href: "#how-it-works" },
-  trustText: "Runs in your browser · Real PostgreSQL 17 under the hood",
+  trustText: "Runs in your browser · Real PostgreSQL under the hood",
 };
 
 export const heroStats = [
-  { value: "16", label: "graded challenges" },
+  { value: "3", label: "difficulty levels" },
   { value: "Your own", label: "database per challenge" },
-  { value: "PG 17", label: "real PostgreSQL" },
+  { value: "Postgres", label: "real SQL engine" },
 ];
 
 export const problem = {
@@ -108,30 +108,9 @@ export const architectureGraph = {
     {
       title: "The platform's own data model",
       description:
-        "The graph below is the platform's data model: users, assignments, attempts, submissions, and their results.",
+        "SqlFlow tracks your attempts, submissions, and results separately from the database where you practise SQL.",
     },
   ],
-  example: {
-    entities: [
-      { id: "users", label: "users", type: "core" },
-      { id: "sessions", label: "sessions" },
-      { id: "assignments", label: "assignments", type: "core" },
-      { id: "attempts", label: "attempts", type: "engine" },
-      { id: "submissions", label: "submissions" },
-      { id: "test_cases", label: "test_cases" },
-      { id: "hints", label: "hint_requests" },
-      { id: "eval", label: "eval_results" },
-    ] as const,
-    relationships: [
-      ["users", "sessions"],
-      ["users", "attempts"],
-      ["assignments", "test_cases"],
-      ["assignments", "attempts"],
-      ["attempts", "submissions"],
-      ["submissions", "eval"],
-      ["attempts", "hints"],
-    ] as const,
-  },
 };
 
 export const compiler = {
@@ -139,80 +118,6 @@ export const compiler = {
   title: "Deterministic grading. Every time.",
   description:
     "Your script runs in your own database. Column names are lower-cased, rows are sorted by value, numeric strings are compared as numbers, and NULLs stay NULL. The result is then compared to the expected output. No flaky string matching.",
-  architectureDefinition: {
-    language: "sql",
-    code: `-- Challenge table (excerpt, from the seed data)
-CREATE TABLE users (
-  id            INTEGER,
-  email         TEXT,
-  display_name  TEXT,
-  role          TEXT,
-  email_verified BOOLEAN,
-  image         TEXT
-);
-
--- Example row
--- (1, 'alice@gmail.com', 'Alice Johnson', 'student', true, 'https://...')`,
-  },
-  pipeline: [
-    { step: "01", icon: "code", label: "Parse statements" },
-    { step: "02", icon: "database", label: "Run in your database" },
-    { step: "03", icon: "shuffle", label: "Normalise result" },
-    { step: "04", icon: "scan", label: "Compare to expected" },
-    { step: "05", icon: "check-circle", label: "Score & explain" },
-  ],
-};
-
-export const architectureArtifact = {
-  tree: {
-    label: "apps/api",
-    children: [
-      {
-        label: "services/sandbox",
-        children: [
-          "sandboxDb.ts",
-          "scriptRunner.ts",
-          "execution.service.ts",
-          "maintenance.service.ts",
-        ],
-      },
-      {
-        label: "services/grading",
-        children: [
-          "grading.service.ts",
-          "normalizer.service.ts",
-          "comparator.service.ts",
-        ],
-      },
-      {
-        label: "data",
-        children: [
-          "assignments.json",
-          "seedAssignments.ts",
-        ],
-      },
-    ],
-  },
-};
-
-export const github = {
-  flow: [
-    { label: "Run query", icon: "rocket" },
-    { label: "Submit for grading", icon: "shield-check" },
-    { label: "Request hint", icon: "sparkles" },
-    { label: "View schema", icon: "database" },
-    { label: "Reset sandbox", icon: "rotate-ccw" },
-  ],
-  pullRequest: {
-    files: [
-      { name: "normalizer.service.ts" },
-      { name: "comparator.service.ts" },
-      { name: "sandboxDb.ts" },
-      { name: "grading.service.ts" },
-      { name: "seedAssignments.ts" },
-      { name: "schema.prisma" },
-    ],
-  },
 };
 
 export const deterministicEngine = {
@@ -367,7 +272,7 @@ export const developerExperience = {
     {
       title: "Realistic data",
       description:
-        "Challenges share a users table with NULLs, duplicate emails, and mixed roles. What you practise is the kind of data you'll see at work.",
+        "Challenges use sample data for products, orders, users, and more. What you practise is the kind of data you'll see at work.",
     },
     {
       title: "Difficulty that builds",
@@ -403,7 +308,7 @@ export const useCases = {
       icon: "table-2",
       title: "Data analysts",
       description:
-        "Practise counting, filtering, and grouping on a realistic users dataset. More analytics challenges are on the roadmap.",
+        "Practise counting, filtering, and grouping across realistic datasets. More analytics challenges are on the roadmap.",
     },
     {
       icon: "search",
@@ -424,74 +329,6 @@ export const useCases = {
         "Let new engineers practise SQL on sample data today. Custom schemas for teams are on the roadmap.",
     },
   ],
-};
-
-export const roadmap = {
-  eyebrow: "Roadmap",
-  title: "What's built, what's next.",
-  description:
-    "SqlFlow launched with a working sandbox and graded challenges. Here's where it goes from here.",
-  phases: [
-    {
-      version: "V0",
-      status: "current" as const,
-      title: "Live sandbox",
-      features: [
-        "16 graded challenges",
-        "Your own PostgreSQL database per challenge",
-        "Specific failure reasons",
-        "Easy / Medium / Hard tiers",
-        "Auth & session management",
-      ],
-    },
-    {
-      version: "V1",
-      status: "planned" as const,
-      title: "Smart hints",
-      features: [
-        "AI-powered hint system",
-        "Query explanation panel",
-        "Progress tracking dashboard",
-        "Bookmarks & attempt history",
-      ],
-    },
-    {
-      version: "V2",
-      status: "planned" as const,
-      title: "Community",
-      features: [
-        "Leaderboard & streaks",
-        "Discussion per challenge",
-        "User-submitted solutions",
-        "Difficulty voting",
-      ],
-    },
-    {
-      version: "V3",
-      status: "future" as const,
-      title: "Enterprise",
-      features: [
-        "Custom schema upload",
-        "Team workspaces",
-        "Assign challenges to cohorts",
-        "Export progress reports",
-      ],
-    },
-  ],
-};
-
-export const waitlist = {
-  id: "waitlist",
-  eyebrow: "Get early access",
-  title: "Start writing real SQL today.",
-  description:
-    "Sign up in seconds, no credit card required. Your first challenge is waiting.",
-  submitLabel: "Create free account",
-  privacyNote: "No spam. No credit card. Unsubscribe any time.",
-};
-
-export const finalCta = {
-  description: "Join developers and students already practising on SqlFlow.",
 };
 
 export const product = {
@@ -561,21 +398,21 @@ export const product = {
       status: "shipped" as const,
       title: "Practise from easy to hard",
       description:
-        "Challenges are tagged Easy, Medium, or Hard. Today there are 16 challenges, mostly on one users table. More topics are on the roadmap.",
+        "Challenges are tagged Easy, Medium, or Hard and cover a range of tables and query patterns. Start with filters and counts, then work up to joins and window functions.",
       before: ["Filter with WHERE", "COUNT rows", "Read one table"],
-      request: "→ GROUP BY and duplicates",
+      request: "→ Joins, windows, and advanced analytics",
       migration: [
         {
           phase: "Easy",
-          steps: ["Select all user info", "Filter by role or flag", "Count unverified users", "Find users without an image"],
+          steps: ["Filter rows", "Count matching records", "Find distinct values", "Sort results"],
         },
         {
           phase: "Medium",
-          steps: ["Count users by role", "Find duplicate emails", "Find corporate email users", "Find the highest ID"],
+          steps: ["Join related tables", "Group and aggregate", "Use subqueries", "Rank results"],
         },
         {
           phase: "Hard",
-          steps: ["Count verified users per role", "More advanced topics on the roadmap"],
+          steps: ["Calculate medians", "Build pivots", "Use recursive queries", "Compute moving averages"],
         },
       ],
     },
@@ -594,7 +431,7 @@ export const footer = {
       links: [
         { label: "Challenges", href: "/assignments" },
         { label: "How it works", href: "#how-it-works" },
-        { label: "Get started", href: "#waitlist" },
+        { label: "Get started", href: "/assignments" },
       ],
     },
     {
