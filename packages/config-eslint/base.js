@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
+import { spacingRules } from "./spacing.js";
 
 export default tseslint.config(
   js.configs.recommended,
@@ -9,6 +10,7 @@ export default tseslint.config(
   },
   {
     rules: {
+      ...spacingRules,
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-unused-vars": [
         "error",
