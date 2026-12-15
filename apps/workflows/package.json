@@ -1,0 +1,27 @@
+{
+  "name": "@sql-learn/workflows",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/dev.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@sql-learn/api": "workspace:*",
+    "dotenv": "^17.3.1",
+    "@vercel/otel": "2.3.0",
+    "express": "^5.2.1",
+    "inngest": "^4.28.0"
+  },
+  "devDependencies": {
+    "@sql-learn/config-eslint": "workspace:*",
+    "@sql-learn/config-typescript": "workspace:*",
+    "@types/express": "^5.0.6",
+    "eslint": "^9",
+    "tsx": "^4.21.0",
+    "typescript": "^5"
+  }
+}
