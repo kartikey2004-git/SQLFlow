@@ -31,6 +31,8 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .cache
 *.tsbuildinfo
 .turbo
+__pycache__/
+*.py[cod]
 
 # IntelliJ based IDEs
 .idea

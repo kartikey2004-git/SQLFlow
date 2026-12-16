@@ -8,13 +8,11 @@
   ],
   "scripts": {
     "dev": "turbo run dev",
-    "dev:all": "turbo run dev worker",
-    "worker": "turbo run worker",
+    "dev:all": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
-    "e2e": "bun run --cwd apps/e2e e2e"
+    "test": "turbo run test"
   },
   "devDependencies": {
     "turbo": "^2.5.0"

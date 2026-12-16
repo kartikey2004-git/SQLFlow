@@ -3,14 +3,10 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["API_ORIGIN", "LANDING_ORIGIN", "NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_AUTH_URL"],
+      "env": ["API_ORIGIN", "NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_AUTH_URL"],
       "outputs": [".next/**", "!.next/cache/**"]
     },
     "dev": {
-      "cache": false,
-      "persistent": true
-    },
-    "worker": {
       "cache": false,
       "persistent": true
     },

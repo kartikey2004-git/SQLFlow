@@ -17,7 +17,5 @@ docs
 docker
 prompt.md
 README.md
-apps/web
-!apps/web/package.json
 **/.git
 **/*.tsbuildinfo

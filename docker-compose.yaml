@@ -1,26 +1,25 @@
 name: sql-learn
 
-x-api-env: &api-env
-  NODE_ENV: production
-  PORT: "8080"
+x-local-build: &local-build
+  context: .
+  dockerfile: apps/api/Dockerfile
+  target: local
+
+x-local-env: &local-env
+  NODE_ENV: development
   POSTGRES_URL: postgres://postgres:postgres@app-db:5432/sqlflow
   DATABASE_URL: postgres://postgres:postgres@app-db:5432/sqlflow
-  BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:5000}
-  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-dev-only-better-auth-secret-change-me-0123456789}
-  CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
-  COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
-  CLEANUP_TOKEN: ${CLEANUP_TOKEN:-local-dev-cleanup-token}
-  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
-  GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
-  GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
-  METRICS_TOKEN: ${METRICS_TOKEN:-}
+  SANDBOX_ADMIN_DATABASE_URL: postgres://postgres:postgres@sandbox-db:5432/postgres
+  SANDBOX_BACKEND: local
+  SANDBOX_ROLE_SECRET: ${SANDBOX_ROLE_SECRET:-local-dev-sandbox-role-secret-change-me-0123456789}
+  INNGEST_DEV: http://inngest:8288
+  INNGEST_BROWSER_URL: http://localhost:8288
+  POSTHOG_PROJECT_TOKEN: ${POSTHOG_PROJECT_TOKEN:-}
+  POSTHOG_HOST: ${POSTHOG_HOST:-}
 
 services:
   app-db:
     image: postgres:17-alpine
-    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -37,14 +36,12 @@ services:
 
   sandbox-db:
     image: postgres:17-alpine
-    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
     ports:
       - "5433:5432"
-    command: ["postgres", "-c", "max_connections=200"]
     volumes:
       - sqlflow-sandbox-data:/var/lib/postgresql/data
     healthcheck:
@@ -54,52 +51,90 @@ services:
       retries: 10
 
   migrate:
-    profiles: ["tools"]
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    entrypoint: []
-    command: ["node_modules/.bin/node-pg-migrate", "-d", "POSTGRES_URL", "up"]
+    build: *local-build
+    image: sqlflow-local:dev
+    working_dir: /repo/packages/database
+    command: ["bun", "run", "db:migrate:deploy"]
     environment:
-      POSTGRES_URL: postgres://postgres:postgres@app-db:5432/sqlflow
+      DIRECT_URL: postgres://postgres:postgres@app-db:5432/sqlflow
     depends_on:
       app-db:
         condition: service_healthy
+    restart: "no"
 
   api:
-    image: sqlflow-api:local
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    environment: *api-env
+    image: sqlflow-local:dev
+    pull_policy: never
+    working_dir: /repo/apps/api
+    command: ["bun", "run", "dev"]
+    environment:
+      <<: *local-env
+      PORT: "8080"
+      BETTER_AUTH_URL: http://localhost:5000
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-local-dev-better-auth-secret-change-me-0123456789}
+      CORS_ORIGIN: http://localhost:3000
+      CLEANUP_TOKEN: ${CLEANUP_TOKEN:-local-dev-cleanup-token-change-me-0123456789}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
     ports:
       - "5000:8080"
     depends_on:
-      app-db:
-        condition: service_healthy
-    restart: unless-stopped
-
-  worker:
-    image: sqlflow-worker:local
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile.worker
-    environment:
-      NODE_ENV: production
-      PORT: "8080"
-      POSTGRES_URL: postgres://postgres:postgres@app-db:5432/sqlflow
-      DATABASE_URL: postgres://postgres:postgres@app-db:5432/sqlflow
-      SANDBOX_ADMIN_DATABASE_URL: postgres://postgres:postgres@sandbox-db:5432/postgres
-      SANDBOX_ROLE_SECRET: ${SANDBOX_ROLE_SECRET:-local-dev-sandbox-role-secret-change-me-0123456789}
-      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
-    ports:
-      - "5001:8080"
-    depends_on:
-      app-db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       sandbox-db:
         condition: service_healthy
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://localhost:8080/health'); if (!r.ok) process.exit(1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  workflows:
+    image: sqlflow-local:dev
+    pull_policy: never
+    working_dir: /repo/apps/workflows
+    command: ["bun", "run", "dev"]
+    environment:
+      <<: *local-env
+      WORKFLOWS_PORT: "5001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      sandbox-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://localhost:5001/health'); if (!r.ok) process.exit(1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  inngest:
+    image: inngest/inngest:latest
+    command: ["inngest", "dev", "--no-discovery", "-u", "http://workflows:5001/api/inngest"]
+    ports:
+      - "8288:8288"
+    depends_on:
+      workflows:
+        condition: service_healthy
+
+  web:
+    image: sqlflow-local:dev
+    pull_policy: never
+    working_dir: /repo/apps/web
+    command: ["bun", "run", "dev", "--hostname", "0.0.0.0"]
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5000
+      API_ORIGIN: http://api:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://localhost:3000/'); if (!r.ok) process.exit(1)"]
+      interval: 10s
+      timeout: 40s
+      start_period: 90s
+      retries: 12
 
 volumes:
   sqlflow-app-data:
