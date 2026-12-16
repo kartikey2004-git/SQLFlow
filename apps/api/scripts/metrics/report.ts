@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import pg from "pg";
+import { SANDBOX_JOB_CONCURRENCY } from "../../src/queue/concurrency";
 import { parseSections, paramValues, type MetricSection, type ParamName } from "./sections";
 import {
   apiAvailabilityFromMetrics,
@@ -30,6 +31,7 @@ interface Options {
 
 function parseArgs(argv: string[]): Options {
   const opts: Options = { window: DEFAULT_WINDOW, apiUrl: null, jsonOut: null, strict: false };
+
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--window") opts.window = requireValue(argv, ++i, arg);
@@ -38,12 +40,14 @@ function parseArgs(argv: string[]): Options {
     else if (arg === "--strict") opts.strict = true;
     else throw new Error(`unknown argument ${arg}`);
   }
+
   return opts;
 }
 
 function requireValue(argv: string[], i: number, flag: string): string {
   const v = argv[i];
   if (!v) throw new Error(`${flag} needs a value`);
+
   return v;
 }
 
@@ -52,32 +56,39 @@ function envNumber(name: string, fallback: number): number {
   if (raw === undefined || raw === "") return fallback;
   const n = Number(raw);
   if (!Number.isFinite(n) || n <= 0) throw new Error(`${name} must be a positive number, got "${raw}"`);
+
   return n;
 }
 
 async function runSection(client: pg.Client, section: MetricSection, values: Record<ParamName, unknown>): Promise<Row[]> {
   const params = paramValues(section, values);
   const result = await client.query(section.sql, params);
+
   return result.rows.map((row) => normalize(row));
 }
 
 function normalize(row: Row): Row {
   const out: Row = {};
+
   for (const [k, v] of Object.entries(row)) {
     out[k] = typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v;
   }
+
   return out;
 }
 
 async function probeApi(apiUrl: string): Promise<{ availabilityPct: number | null; requests: number; healthOk: boolean | null; error?: string }> {
   const token = process.env.METRICS_TOKEN;
+
   try {
     const [metrics, health] = await Promise.all([
       fetch(`${apiUrl}/metrics`, { headers: token ? { "x-metrics-token": token } : {}, signal: AbortSignal.timeout(10_000) }),
       fetch(`${apiUrl}/health`, { signal: AbortSignal.timeout(10_000) }),
     ]);
+
     if (!metrics.ok) return { availabilityPct: null, requests: 0, healthOk: health.ok, error: `/metrics returned ${metrics.status}` };
     const parsed = apiAvailabilityFromMetrics(await metrics.text());
+
     return { ...parsed, healthOk: health.ok };
   } catch (err) {
     return { availabilityPct: null, requests: 0, healthOk: null, error: err instanceof Error ? err.message : String(err) };
@@ -93,11 +104,13 @@ function markdownTable(rows: Row[]): string {
     `| ${cols.map(() => "---").join(" | ")} |`,
     ...rows.map((r) => `| ${cols.map((c) => fmt(r[c]).replace(/\|/g, "\\|")).join(" | ")} |`),
   ];
+
   return lines.join("\n");
 }
 
 function sloTable(results: SloResult[]): string {
   const icon: Record<string, string> = { met: "met", breached: "**BREACHED**", no_data: "no data" };
+
   return [
     "| SLO | Target | Observed | Samples | Status | Note |",
     "| --- | --- | --- | --- | --- | --- |",
@@ -113,6 +126,7 @@ async function main() {
   const windowDays = windowToDays(opts.window);
   if (windowDays === null) throw new Error(`cannot parse --window "${opts.window}" (use e.g. "7 days")`);
   const warnings: string[] = [];
+
   if (windowDays > RETENTION_DAYS) {
     warnings.push(
       `window "${opts.window}" is longer than the ${RETENTION_DAYS}-day raw retention. S1 and S4 read the daily rollup for this window. Product and funnel sections still use raw data and cover only the last ${RETENTION_DAYS} days.`,
@@ -121,7 +135,7 @@ async function main() {
 
   const values: Record<ParamName, unknown> = {
     window: opts.window,
-    capacity: envNumber("WORKER_CONCURRENCY", 4) * envNumber("WORKER_INSTANCES", 1),
+    capacity: SANDBOX_JOB_CONCURRENCY,
     cap_bytes: envNumber("SANDBOX_MAX_DB_BYTES", 200 * 1024 * 1024),
   };
 
@@ -139,13 +153,16 @@ async function main() {
 
   const results: SectionResults = {};
   const errors: Record<string, string> = {};
+
   try {
     for (const section of sections) {
       const client = section.target === "sandbox" ? sandbox : app;
+
       if (!client) {
         errors[section.name] = "skipped: SANDBOX_ADMIN_DATABASE_URL is not set";
         continue;
       }
+
       try {
         results[section.name] = await runSection(client, section, values);
       } catch (err) {
@@ -162,8 +179,10 @@ async function main() {
   if (api?.healthOk === false) warnings.push("API /health is not OK right now");
 
   const useRollup = windowDays > RETENTION_DAYS;
+
   if (useRollup) {
     const coverage = Number((results["rollup_coverage"]?.[0] as Row | undefined)?.days_with_data ?? 0);
+
     if (coverage < Math.floor(windowDays)) {
       warnings.push(`the daily rollup has ${coverage} day(s) of history for a ${opts.window} window. S1 and S4 use only those days. Run the cleanup job daily to fill it.`);
     }
@@ -179,30 +198,36 @@ async function main() {
   const out: string[] = [];
   out.push(`# SqlFlow metrics report`);
   out.push(``);
-  out.push(`Generated ${generatedAt}. Window: ${opts.window}. Worker capacity: ${values.capacity} jobs.`);
+  out.push(`Generated ${generatedAt}. Window: ${opts.window}. Sandbox job concurrency limit: ${values.capacity} jobs.`);
+
   if (warnings.length) {
     out.push(``);
     for (const w of warnings) out.push(`> Warning: ${w}`);
   }
+
   out.push(``);
   out.push(`## SLOs`);
   out.push(``);
   out.push(sloTable(slos));
+
   if (api?.availabilityPct !== null && api?.availabilityPct !== undefined) {
     const budget = errorBudgetMinutes(99.5, windowDays ?? 30);
     out.push(``);
     out.push(`Error budget at 99.5% over ${opts.window}: ${budget.toFixed(1)} min of full-outage equivalent (5xx share x time).`);
   }
+
   for (const section of sections) {
     out.push(``);
     out.push(`## ${section.name}`);
     out.push(``);
+
     if (errors[section.name]) {
       out.push(`Error: ${errors[section.name]}`);
     } else {
       out.push(markdownTable(results[section.name] ?? []));
     }
   }
+
   console.log(out.join("\n"));
 
   if (opts.jsonOut) {
@@ -211,6 +236,7 @@ async function main() {
   }
 
   const breached = slos.filter((s) => s.status === "breached");
+
   if (opts.strict && breached.length > 0) {
     console.error(`SLO breach: ${breached.map((s) => s.id).join(", ")}`);
     process.exitCode = 1;

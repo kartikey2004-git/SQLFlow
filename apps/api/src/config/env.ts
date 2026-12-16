@@ -4,6 +4,7 @@ const isProd = () => process.env.NODE_ENV === "production";
 
 const fail = (label: string, error: z.ZodError): never => {
   const lines = error.issues.map((i) => `  - ${i.path.join(".") || "(env)"}: ${i.message}`);
+
   throw new Error(`Invalid ${label} environment configuration:\n${lines.join("\n")}\n(see .env.example)`);
 };
 
@@ -27,29 +28,44 @@ const apiSchema = () =>
     BETTER_AUTH_URL: required("BETTER_AUTH_URL"),
     CORS_ORIGIN: required("CORS_ORIGIN").refine((v) => origins(v).length > 0, "CORS_ORIGIN must list at least one origin"),
     CLEANUP_TOKEN: prodMin("CLEANUP_TOKEN", 24),
+    SANDBOX_BACKEND: z.enum(["local", "vercel"]).default("local").refine(
+      (value) => !isProd() || value === "vercel",
+      "Production requires SANDBOX_BACKEND=vercel",
+    ),
+    SANDBOX_POSTGRES_IMAGE: z.string().optional().refine(
+      (value) => !isProd() || Boolean(value),
+      "SANDBOX_POSTGRES_IMAGE is required in production",
+    ),
+    SANDBOX_ROLE_SECRET: z.string().optional().refine(
+      (value) => !isProd() || Boolean(value && value.length >= 24),
+      "SANDBOX_ROLE_SECRET must be at least 24 characters in production",
+    ),
+    UPSTASH_REDIS_REST_URL: z.string().optional().refine(
+      (value) => !isProd() || Boolean(value),
+      "UPSTASH_REDIS_REST_URL is required in production",
+    ),
+    UPSTASH_REDIS_REST_TOKEN: z.string().optional().refine(
+      (value) => !isProd() || Boolean(value),
+      "UPSTASH_REDIS_REST_TOKEN is required in production",
+    ),
+    INNGEST_EVENT_KEY: z.string().optional().refine(
+      (value) => !isProd() || Boolean(value),
+      "INNGEST_EVENT_KEY is required in production",
+    ),
+    INNGEST_SIGNING_KEY: z.string().optional().refine(
+      (value) => !isProd() || Boolean(value),
+      "INNGEST_SIGNING_KEY is required in production",
+    ),
+    INNGEST_BROWSER_URL: z.url().optional(),
     PORT: z.coerce.number().int().positive().default(5000),
     METRICS_TOKEN: z.string().optional(),
     COOKIE_DOMAIN: z.string().optional(),
   });
 
-const workerSchema = () =>
-  z.object({
-    POSTGRES_URL: required("POSTGRES_URL"),
-    SANDBOX_ADMIN_DATABASE_URL: required("SANDBOX_ADMIN_DATABASE_URL"),
-    SANDBOX_ROLE_SECRET: prodMin("SANDBOX_ROLE_SECRET", 24),
-    WORKER_CONCURRENCY: z.coerce.number().int().positive().default(4),
-    PORT: z.coerce.number().int().positive().optional(),
-  });
-
 export type ApiEnv = z.infer<ReturnType<typeof apiSchema>>;
-export type WorkerEnv = z.infer<ReturnType<typeof workerSchema>>;
 
 export const loadApiEnv = (): ApiEnv => {
   const r = apiSchema().safeParse(process.env);
-  return r.success ? r.data : fail("API", r.error);
-};
 
-export const loadWorkerEnv = (): WorkerEnv => {
-  const r = workerSchema().safeParse(process.env);
-  return r.success ? r.data : fail("worker", r.error);
+  return r.success ? r.data : fail("API", r.error);
 };

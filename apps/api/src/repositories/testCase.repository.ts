@@ -20,6 +20,7 @@ export const TestCaseRepository = {
       `SELECT * FROM test_cases WHERE assignment_id = $1 ORDER BY order_index ASC, id ASC`,
       [assignmentId],
     );
+
     return result.rows;
   },
 
@@ -30,6 +31,7 @@ export const TestCaseRepository = {
        ORDER BY order_index ASC, id ASC`,
       [assignmentId],
     );
+
     return result.rows;
   },
 };

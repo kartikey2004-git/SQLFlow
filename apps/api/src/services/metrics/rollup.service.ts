@@ -1,7 +1,6 @@
 import { pool } from "@sql-learn/database";
 import { logger } from "../../utils/logger";
 
-
 const UTC_DAY_LO = "(($1::date)::timestamp AT TIME ZONE 'UTC')";
 const UTC_DAY_HI = "((($1::date) + 1)::timestamp AT TIME ZONE 'UTC')";
 
@@ -38,7 +37,7 @@ INSERT INTO metrics_queue_daily (day, job_type, wait_bucket_ms, runs)
 SELECT $1::date, x.job_type, x.bucket, count(*)
 FROM (
   SELECT
-    j.data->>'type' AS job_type,
+    j.type AS job_type,
     CASE
       WHEN j.wait_ms <= 250 THEN 250
       WHEN j.wait_ms <= 500 THEN 500
@@ -53,14 +52,13 @@ FROM (
       ELSE 999999999
     END AS bucket
   FROM (
-    SELECT j.*, extract(epoch FROM j.started_on - j.created_on) * 1000 AS wait_ms
-    FROM pgboss.job j
-    WHERE j.name = 'sandbox_jobs'
-      AND j.started_on IS NOT NULL
-      AND j.completed_on >= ${UTC_DAY_LO} AND j.completed_on < ${UTC_DAY_HI}
+    SELECT j.*, extract(epoch FROM j.started_at - j.created_at) * 1000 AS wait_ms
+    FROM app_jobs j
+    WHERE j.started_at IS NOT NULL
+      AND j.finished_at >= ${UTC_DAY_LO} AND j.finished_at < ${UTC_DAY_HI}
   ) j
   WHERE NOT EXISTS (
-    SELECT 1 FROM users u WHERE u.id = (j.data->>'userId')::bigint AND u.email LIKE '%@loadtest.invalid'
+    SELECT 1 FROM users u WHERE u.id = j.user_id AND u.email LIKE '%@loadtest.invalid'
   )
 ) x
 GROUP BY x.job_type, x.bucket`;
@@ -73,10 +71,12 @@ export interface RollupResult {
 
 export function rollupDays(daysToKeep: number, now: Date = new Date()): string[] {
   const days: string[] = [];
+
   for (let i = 0; i <= daysToKeep; i++) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
     days.push(d.toISOString().slice(0, 10));
   }
+
   return days;
 }
 
@@ -88,11 +88,13 @@ export class MetricsRollupService {
         WHERE created_at < now() - make_interval(days => $1::int)`,
       [daysToKeep],
     );
+
     const days = [...new Set([...rollupDays(daysToKeep, now), ...pending.rows.map((r) => r.day)])].sort().reverse();
     const result: RollupResult = { days, executionRows: 0, queueRows: 0 };
 
     for (const day of days) {
       const client = await pool.connect();
+
       try {
         await client.query("BEGIN");
         await client.query("SELECT pg_advisory_xact_lock(hashtext('metrics_daily_rollup'))");
@@ -106,6 +108,7 @@ export class MetricsRollupService {
       } catch (err) {
         await client.query("ROLLBACK").catch(() => {});
         logger.error({ err, day }, "Metrics rollup failed for day");
+
         throw err;
       } finally {
         client.release();
@@ -113,6 +116,7 @@ export class MetricsRollupService {
     }
 
     logger.info(result, "Metrics daily rollup finished");
+
     return result;
   }
 }

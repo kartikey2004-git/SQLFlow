@@ -6,6 +6,7 @@ import type { AssignmentSummary, AssignmentDetail } from "@sql-learn/types";
 export class AssignmentService {
   async getAllAssignments(): Promise<AssignmentSummary[]> {
     const rows = await AssignmentRepository.listPublished();
+
     return rows.map((row) => ({
       id: row.id,
       title: row.title,
@@ -18,6 +19,7 @@ export class AssignmentService {
 
   async getAssignmentById(id: number): Promise<AssignmentDetail> {
     const assignment = await AssignmentRepository.findPublicById(id);
+
     if (!assignment) {
       throw new ApiError(404, "Assignment not found");
     }

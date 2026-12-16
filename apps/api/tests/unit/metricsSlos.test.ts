@@ -21,6 +21,7 @@ SELECT 1;
 -- params: cap_bytes
 SELECT 2;
 `);
+
     expect(sections.map((s) => s.name)).toEqual(["alpha", "beta"]);
     expect(sections[0]).toMatchObject({ target: "app", params: ["window"] });
     expect(sections[1]).toMatchObject({ target: "sandbox", params: ["cap_bytes"] });
@@ -68,6 +69,7 @@ describe("evaluateSlos", () => {
       },
       ctx,
     );
+
     expect(results.find((r) => r.id === "S1")!.status).toBe("met");
     expect(results.find((r) => r.id === "S2")!.status).toBe("met");
     expect(results.find((r) => r.id === "S3")!.status).toBe("met");
@@ -79,6 +81,7 @@ describe("evaluateSlos", () => {
       { select_latency: [{ selects: 3, under_1s_pct: 100, p95_ms: 10 }] },
       { useRollup: false, apiAvailabilityPct: null, apiSampleRequests: null },
     );
+
     expect(results.find((r) => r.id === "S1")!.status).toBe("no_data");
     expect(results.find((r) => r.id === "S3")!.status).toBe("no_data");
   });
@@ -88,6 +91,7 @@ describe("evaluateSlos", () => {
       { submissions_reliability: [{ completed: 99, failed: 1, reconciled_stuck: 0, success_pct: 99 }] },
       ctx,
     );
+
     expect(results.find((r) => r.id === "S2")!.status).toBe("met");
   });
 });
@@ -99,6 +103,7 @@ describe("apiAvailabilityFromMetrics", () => {
       'http_request_duration_seconds_count{method="POST",route="/sandbox/execute",status_code="500"} 10',
       'http_request_duration_seconds_count{method="GET",route="/metrics",status_code="200"} 5000',
     ].join("\n");
+
     const r = apiAvailabilityFromMetrics(text);
     expect(r.requests).toBe(1000);
     expect(r.availabilityPct).toBeCloseTo(99, 3);
@@ -137,6 +142,7 @@ describe("rollup window and rollup-backed SLOs", () => {
       rollup_queue_wait: [{ jobs: 300, wait_p50_bucket_ms: 1000, wait_p95_bucket_ms: 2000 }],
       select_latency: [{ selects: 1, under_1s_pct: 0, p95_ms: 9999 }],
     };
+
     const results = evaluateSlos(sections, { useRollup: true, apiAvailabilityPct: null, apiSampleRequests: null });
     expect(results.find((r) => r.id === "S1")).toMatchObject({ actual: 97.5, sample: 400, status: "met" });
     expect(results.find((r) => r.id === "S4")).toMatchObject({ actual: 2, sample: 300, status: "met" });

@@ -13,6 +13,7 @@ describe("Assignments", () => {
       solutionSql: "SELECT * FROM widgets WHERE price > 20",
       hiddenTestCase: true,
     });
+
     assignmentId = fixture.assignmentId;
   });
 

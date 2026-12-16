@@ -6,6 +6,7 @@ import { SandboxService } from "./sandbox.service";
 import { ScriptDeadline, runScript } from "./scriptRunner";
 import { roleUrlForDb, studentRole } from "./sandboxDb";
 import { queryExecutionDuration, queryTimeoutTotal } from "../../utils/metrics";
+import { VercelSandbox } from "./vercelSandbox";
 
 const { Client } = pg;
 
@@ -20,8 +21,13 @@ export class ExecutionServiceError extends Error {
   }
 }
 
-export const SCRIPT_TIMEOUT_MS = Number(process.env.SANDBOX_SCRIPT_TIMEOUT_MS ?? 15_000);
-const MAX_DB_BYTES = Number(process.env.SANDBOX_MAX_DB_BYTES ?? 200 * 1024 * 1024);
+export const SCRIPT_TIMEOUT_MS = Number(
+  process.env.SANDBOX_SCRIPT_TIMEOUT_MS ?? 15_000,
+);
+const MAX_DB_BYTES = Number(
+  process.env.SANDBOX_MAX_DB_BYTES ?? 200 * 1024 * 1024,
+);
+
 const GRACE_MS = 1_000;
 
 export async function withStudentConnection<T>(
@@ -35,18 +41,21 @@ export async function withStudentConnection<T>(
     connectionTimeoutMillis: 5_000,
     application_name: "sqlflow-student",
   });
-  client.on("error", () => {
-  });
+
+  client.on("error", () => {});
+
   try {
     await client.connect();
   } catch (e) {
     const code = (e as { code?: string }).code;
+
     if (code === "3D000" || code === "28000" || code === "28P01") {
       throw new ExecutionServiceError(
         "SANDBOX_NOT_FOUND",
         "Your sandbox database is missing. Reset your sandbox and try again.",
       );
     }
+
     throw e;
   }
 
@@ -56,8 +65,12 @@ export async function withStudentConnection<T>(
   const cancelTimer = setTimeout(() => {
     deadline.timedOut = true;
     void SandboxService.cancelBackend(pid, false).catch(() => {});
-    killTimer = setTimeout(() => void SandboxService.cancelBackend(pid, true).catch(() => {}), GRACE_MS);
+    killTimer = setTimeout(
+      () => void SandboxService.cancelBackend(pid, true).catch(() => {}),
+      GRACE_MS,
+    );
   }, timeoutMs);
+
   try {
     return await fn(client, deadline);
   } finally {
@@ -74,7 +87,11 @@ export class ExecutionService {
     query: string,
     jobId?: string,
   ): Promise<QueryResult> {
-    const attempt = await AttemptRepository.findByUserAndAssignment(userId, assignmentId);
+    const attempt = await AttemptRepository.findByUserAndAssignment(
+      userId,
+      assignmentId,
+    );
+
     if (!attempt?.sandbox_db) {
       throw new ExecutionServiceError(
         "SANDBOX_NOT_FOUND",
@@ -82,16 +99,64 @@ export class ExecutionService {
       );
     }
 
-    if ((await SandboxService.databaseSize(attempt.sandbox_db)) > MAX_DB_BYTES) {
-      throw new ExecutionServiceError(
-        "QUOTA_EXCEEDED",
-        "Your sandbox is over its storage limit. Reset your sandbox to continue.",
+    let result: QueryResult;
+
+    if (process.env.SANDBOX_BACKEND === "vercel") {
+      let sandbox;
+
+      try {
+        sandbox = await VercelSandbox.existingStudent(userId, assignmentId);
+      } catch (error) {
+        if (
+          (error as { response?: { status?: number } }).response?.status === 404
+        ) {
+          throw new ExecutionServiceError(
+            "SANDBOX_NOT_FOUND",
+            "Your sandbox is missing. Reset it and try again.",
+          );
+        }
+
+        throw error;
+      }
+
+      try {
+        const size = await VercelSandbox.run(
+          sandbox,
+          VercelSandbox.name(userId, assignmentId),
+          "SELECT pg_database_size(current_database()) AS bytes",
+        );
+
+        if (Number(size.statements[0]?.rows[0]?.bytes ?? 0) > MAX_DB_BYTES) {
+          throw new ExecutionServiceError(
+            "QUOTA_EXCEEDED",
+            "Your sandbox is over its storage limit. Reset your sandbox to continue.",
+          );
+        }
+
+        result = await VercelSandbox.run(
+          sandbox,
+          VercelSandbox.name(userId, assignmentId),
+          query,
+        );
+      } finally {
+        await sandbox.stop();
+      }
+    } else {
+      if (
+        (await SandboxService.databaseSize(attempt.sandbox_db)) > MAX_DB_BYTES
+      ) {
+        throw new ExecutionServiceError(
+          "QUOTA_EXCEEDED",
+          "Your sandbox is over its storage limit. Reset your sandbox to continue.",
+        );
+      }
+
+      result = await withStudentConnection(
+        studentRole(userId),
+        attempt.sandbox_db,
+        (client, deadline) => runScript(client, query, deadline),
       );
     }
-
-    const result = await withStudentConnection(studentRole(userId), attempt.sandbox_db, (client, deadline) =>
-      runScript(client, query, deadline),
-    );
 
     const failed = result.statements.find((s) => s.error);
     const timedOut = failed?.error?.code === "57014";
@@ -99,6 +164,7 @@ export class ExecutionService {
       { status: timedOut ? "timeout" : failed ? "error" : "success" },
       result.executionTime / 1000,
     );
+
     if (timedOut) queryTimeoutTotal.inc();
 
     await QueryExecutionRepository.log({

@@ -13,12 +13,14 @@ export class AssignmentController {
       assignments,
       "Assignments fetched successfully",
     );
+
     res.set("Cache-Control", "public, max-age=60");
     res.status(response.statusCode).json(response);
   });
 
   getAssignmentById = asyncHandler(async (req: Request, res: Response) => {
     const id = Number(req.params.id);
+
     if (!req.params.id || !Number.isInteger(id) || id <= 0) {
       throw new ApiError(400, "Invalid assignment id");
     }
@@ -30,6 +32,7 @@ export class AssignmentController {
       assignment,
       "Assignment fetched successfully",
     );
+
     res.status(response.statusCode).json(response);
   });
 }

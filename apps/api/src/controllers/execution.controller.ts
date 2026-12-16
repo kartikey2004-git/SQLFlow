@@ -13,7 +13,7 @@ export class ExecutionController {
       userId: req.user!.id,
       assignmentId,
       query,
-    });
+    }, req.header("Idempotency-Key") ?? undefined);
 
     res.status(202).json(new ApiResponse(202, { jobId }, "Query queued for execution"));
   });

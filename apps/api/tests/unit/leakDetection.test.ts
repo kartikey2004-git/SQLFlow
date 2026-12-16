@@ -12,6 +12,7 @@ describe("LeakDetectionService.check", () => {
       "Think about which aggregate function counts rows per group.",
       "SELECT department, COUNT(*) FROM employees GROUP BY department",
     );
+
     expect(result.leaked).toBe(false);
   });
 

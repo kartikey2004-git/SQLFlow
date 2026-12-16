@@ -50,6 +50,7 @@ export const HintRequestRepository = {
         data.leakCheckPassed,
       ],
     );
+
     return result.rows[0]!;
   },
 
@@ -58,6 +59,7 @@ export const HintRequestRepository = {
       `SELECT COUNT(*) FROM hint_requests WHERE user_id = $1 AND created_at >= $2`,
       [userId, since],
     );
+
     return Number(result.rows[0]!.count);
   },
 
@@ -66,6 +68,7 @@ export const HintRequestRepository = {
       `SELECT COUNT(*) FROM hint_requests WHERE user_id = $1 AND assignment_id = $2`,
       [userId, assignmentId],
     );
+
     return Number(result.rows[0]!.count);
   },
 
@@ -80,6 +83,7 @@ export const HintRequestRepository = {
           `SELECT * FROM hint_requests WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
           [userId, limit],
         );
+
     return result.rows;
   },
 };

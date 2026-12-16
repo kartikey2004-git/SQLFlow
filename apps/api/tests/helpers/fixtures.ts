@@ -11,6 +11,7 @@ export const createTestUser = async (overrides: { password?: string } = {}) => {
   const { user } = await auth.api.signUpEmail({
     body: { email, password, name: "Test User" },
   });
+
   return { user: { id: Number(user.id), email: user.email, displayName: "Test User" }, email, password };
 };
 
@@ -42,6 +43,7 @@ export const createTestAssignment = async (options: TestAssignmentOptions = {}) 
      RETURNING id`,
     [title, "Find widgets priced over 20", JSON.stringify(sampleTables), options.solutionSql ?? null],
   );
+
   const assignmentId = assignmentResult.rows[0]!.id;
 
   await pool.query(
@@ -68,6 +70,7 @@ export const cleanupTestData = async () => {
   const dbs = await admin.query<{ datname: string }>(
     `SELECT datname FROM pg_database WHERE datname ~ '^(student_u|grade_s|sandbox_template_a)'`,
   );
+
   for (const { datname } of dbs.rows) await admin.query(`DROP DATABASE IF EXISTS "${datname}" WITH (FORCE)`);
   const roles = await admin.query<{ rolname: string }>(`SELECT rolname FROM pg_roles WHERE rolname ~ '^(student_u|grade_s)'`);
   for (const { rolname } of roles.rows) await admin.query(`DROP ROLE IF EXISTS "${rolname}"`);

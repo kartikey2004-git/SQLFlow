@@ -26,12 +26,15 @@ export const SubmissionRepository = {
          RETURNING *`,
         [data.attemptId, data.sqlText, data.jobId],
       );
+
       if (inserted.rows[0]) return inserted.rows[0];
 
       const existing = await this.findByJobId(data.jobId);
+
       if (!existing) {
         throw new Error(`submissions.job_id conflict for ${data.jobId} but no row found`);
       }
+
       return existing;
     }
 
@@ -41,6 +44,7 @@ export const SubmissionRepository = {
        RETURNING *`,
       [data.attemptId, data.sqlText],
     );
+
     return result.rows[0]!;
   },
 
@@ -48,6 +52,7 @@ export const SubmissionRepository = {
     const result = await pool.query<SubmissionRow>(`SELECT * FROM submissions WHERE job_id = $1`, [
       jobId,
     ]);
+
     return result.rows[0] ?? null;
   },
 
@@ -78,6 +83,7 @@ export const SubmissionRepository = {
         result.errorMessage ?? null,
       ],
     );
+
     return updated.rows[0]!;
   },
 
@@ -85,6 +91,7 @@ export const SubmissionRepository = {
     const result = await pool.query<SubmissionRow>(`SELECT * FROM submissions WHERE id = $1`, [
       id,
     ]);
+
     return result.rows[0] ?? null;
   },
 
@@ -93,6 +100,7 @@ export const SubmissionRepository = {
       `SELECT * FROM submissions WHERE status = 'evaluating' AND submitted_at < $1`,
       [cutoff],
     );
+
     return result.rows;
   },
 };

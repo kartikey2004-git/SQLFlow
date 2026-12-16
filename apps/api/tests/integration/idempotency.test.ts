@@ -48,6 +48,7 @@ describe("Queue idempotency and stale-submission reconciliation", () => {
     const results = await pool.query(`SELECT id FROM evaluation_results WHERE submission_id = $1`, [
       first.submissionId,
     ]);
+
     expect(results.rows.length).toBeGreaterThan(0);
     expect(results.rows.length).toBe(new Set(results.rows.map((r) => r.id)).size);
   });
@@ -70,6 +71,7 @@ describe("Queue idempotency and stale-submission reconciliation", () => {
       ])).rows[0].id,
       sqlText: "SELECT 1",
     });
+
     await pool.query(`UPDATE submissions SET submitted_at = now() - interval '10 minutes' WHERE id = $1`, [
       submission.id,
     ]);
@@ -89,6 +91,7 @@ describe("Queue idempotency and stale-submission reconciliation", () => {
         assignmentId,
       ])
     ).rows[0].id;
+
     const fresh = await SubmissionRepository.create({ attemptId, sqlText: "SELECT 1" });
 
     await CleanupService.reconcileStaleSubmissions(5);

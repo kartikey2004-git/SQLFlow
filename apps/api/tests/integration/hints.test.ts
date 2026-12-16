@@ -22,6 +22,7 @@ describe("Hints", () => {
   it("returns a clean 'not configured' response when GOOGLE_GENERATIVE_AI_API_KEY is unset", async () => {
     const original = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     delete process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+
     try {
       const res = await agent.post("/hints").send({ assignmentId, userQuery: "SELECT * FROM widgets" });
       expect(res.status).toBe(501);

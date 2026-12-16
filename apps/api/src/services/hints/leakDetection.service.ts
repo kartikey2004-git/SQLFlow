@@ -14,12 +14,14 @@ const levenshteinDistance = (a: string, b: string): number => {
   for (let i = 1; i <= a.length; i++) {
     let topLeft = prevRow[0]!;
     prevRow[0] = i;
+
     for (let j = 1; j <= b.length; j++) {
       const temp = prevRow[j]!;
       prevRow[j] = a[i - 1] === b[j - 1] ? topLeft : 1 + Math.min(topLeft, prevRow[j]!, prevRow[j - 1]!);
       topLeft = temp;
     }
   }
+
   return prevRow[b.length]!;
 };
 
@@ -33,9 +35,11 @@ const tokenize = (text: string): string[] =>
 const ngrams = (text: string, size: number): Set<string> => {
   const tokens = tokenize(text);
   const grams = new Set<string>();
+
   for (let i = 0; i <= tokens.length - size; i++) {
     grams.add(tokens.slice(i, i + size).join(" "));
   }
+
   return grams;
 };
 
@@ -45,9 +49,11 @@ const ngramOverlapRatio = (a: string, b: string, size: number): number => {
   if (gramsA.size === 0 || gramsB.size === 0) return 0;
 
   let overlap = 0;
+
   for (const gram of gramsA) {
     if (gramsB.has(gram)) overlap++;
   }
+
   return overlap / Math.min(gramsA.size, gramsB.size);
 };
 
@@ -67,6 +73,7 @@ export const LeakDetectionService = {
     }
 
     const overlap = ngramOverlapRatio(hintText, solutionSql, NGRAM_SIZE);
+
     if (overlap > NGRAM_OVERLAP_THRESHOLD) {
       return {
         leaked: true,
@@ -77,6 +84,7 @@ export const LeakDetectionService = {
     const distance = levenshteinDistance(hintText.toLowerCase(), solutionSql.toLowerCase());
     const maxLen = Math.max(hintText.length, solutionSql.length);
     const similarity = maxLen > 0 ? 1 - distance / maxLen : 0;
+
     if (similarity > LEVENSHTEIN_SIMILARITY_THRESHOLD) {
       return {
         leaked: true,

@@ -28,6 +28,7 @@ describe("Student isolation (database + role per student)", () => {
   const connectAs = async (role: string, db: string) => {
     const c = new pg.Client({ connectionString: roleUrlForDb(role, db) });
     await c.connect();
+
     return c;
   };
 
@@ -61,6 +62,7 @@ describe("Student isolation (database + role per student)", () => {
     ["lo_import", "SELECT lo_import('/etc/hostname')"],
     ["GRANT predefined role", "GRANT pg_read_server_files TO CURRENT_USER"],
   ];
+
   for (const [name, sql] of forbidden) {
     it(`PostgreSQL rejects: ${name}`, async () => {
       const r = await ExecutionService.executeQuery(a, assignmentId, sql);
@@ -87,6 +89,7 @@ describe("Student isolation (database + role per student)", () => {
               pg_has_role(current_user, 'pg_signal_backend', 'member') AS sb
          FROM pg_roles WHERE rolname = current_user`,
     );
+
     expect(r.statements[0]!.rows[0]).toEqual({
       rolsuper: false, rolcreatedb: false, rolcreaterole: false, rolreplication: false, rolbypassrls: false,
       rsf: false, wsf: false, esp: false, sb: false,
@@ -96,6 +99,7 @@ describe("Student isolation (database + role per student)", () => {
   it("per-role CONNECTION LIMIT is enforced (connection exhaustion)", async () => {
     const clients: pg.Client[] = [];
     await new Promise((r) => setTimeout(r, 1000));
+
     try {
       for (let i = 0; i < 3; i++) clients.push(await connectAs(roleOf(a), dbOf(a)));
       await expect(connectAs(roleOf(a), dbOf(a))).rejects.toMatchObject({ code: "53300" });
@@ -114,6 +118,7 @@ describe("Student isolation (database + role per student)", () => {
       await c.query("BEGIN; LOCK TABLE widgets IN ACCESS EXCLUSIVE MODE");
       await new Promise((r) => setTimeout(r, 1500));
     });
+
     await new Promise((r) => setTimeout(r, 300));
     const t0 = Date.now();
     const r = await ExecutionService.executeQuery(b, assignmentId, "SELECT count(*)::int AS n FROM widgets");

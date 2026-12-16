@@ -1,5 +1,5 @@
 import { Registry, Histogram, Counter, Gauge, collectDefaultMetrics } from "prom-client";
-import { getBoss, SANDBOX_QUEUE } from "../queue/boss";
+import { pool } from "@sql-learn/database";
 
 export const registry = new Registry();
 collectDefaultMetrics({ register: registry });
@@ -27,18 +27,18 @@ export const queryTimeoutTotal = new Counter({
 });
 
 new Gauge({
-  name: "sandbox_queue_depth",
-  help: "Current pg-boss sandbox_jobs queue depth by state",
+  name: "sandbox_job_count",
+  help: "Current durable sandbox jobs by state",
   labelNames: ["state"],
   registers: [registry],
   async collect() {
     try {
-      const boss = await getBoss();
-      const queue = await boss.getQueue(SANDBOX_QUEUE);
-      if (!queue) return;
-      this.set({ state: "ready" }, queue.readyCount);
-      this.set({ state: "active" }, queue.activeCount);
-      this.set({ state: "failed" }, queue.failedCount);
+      const result = await pool.query<{ state: string; count: string }>(
+        "SELECT state, count(*) FROM app_jobs WHERE state IN ('created', 'active', 'failed') GROUP BY state",
+      );
+
+      this.reset();
+      for (const row of result.rows) this.set({ state: row.state }, Number(row.count));
     } catch {
       return;
     }

@@ -17,6 +17,7 @@ describe("ComparatorService.compare (table)", () => {
       type: "table",
       value: [{ id: 2 }, { id: 1 }],
     });
+
     const result = ComparatorService.compare(actual([{ id: 1 }, { id: 2 }]), expected, "table");
     expect(result.passed).toBe(true);
   });

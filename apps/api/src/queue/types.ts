@@ -1,6 +1,6 @@
-import type { QueryResult, GradingResult, SandboxProvisionResult } from "@sql-learn/types";
+import type { QueryResult, GradingResult, SandboxProvisionResult, HintResponse } from "@sql-learn/types";
 
-export type SandboxJobType = "execute_query" | "evaluate_submission" | "init_sandbox" | "reset_sandbox";
+export type SandboxJobType = "execute_query" | "evaluate_submission" | "init_sandbox" | "reset_sandbox" | "generate_hint";
 
 export interface SandboxJobPayload {
   type: SandboxJobType;
@@ -17,9 +17,5 @@ export interface SandboxJobError {
 
 export interface SandboxJobOutput {
   error?: SandboxJobError;
-  result?: QueryResult | GradingResult | SandboxProvisionResult;
-}
-
-export interface MaintenanceJobPayload {
-  daysToKeep: number;
+  result?: QueryResult | GradingResult | SandboxProvisionResult | HintResponse;
 }

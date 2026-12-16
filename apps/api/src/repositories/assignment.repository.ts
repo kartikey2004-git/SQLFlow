@@ -33,6 +33,7 @@ export const AssignmentRepository = {
        WHERE is_published = true AND deleted_at IS NULL
        ORDER BY created_at DESC`,
     );
+
     return result.rows;
   },
 
@@ -43,6 +44,7 @@ export const AssignmentRepository = {
        WHERE id = $1 AND is_published = true AND deleted_at IS NULL`,
       [id],
     );
+
     return result.rows[0] ?? null;
   },
 
@@ -53,6 +55,7 @@ export const AssignmentRepository = {
        WHERE id = $1 AND deleted_at IS NULL`,
       [id],
     );
+
     return result.rows[0] ?? null;
   },
 };

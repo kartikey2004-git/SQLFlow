@@ -18,14 +18,16 @@ router.post(
   validateBody(AssignmentIdBodySchema),
   SandboxController.resetSandbox,
 );
+
 router.post(
   "/execute",
   executeRateLimiter,
   validateBody(ExecuteQuerySchema),
   executionController.executeQuery,
 );
+
 router.post("/grade", gradeRateLimiter, validateBody(GradeSubmissionSchema), gradeSubmission);
 router.get("/jobs/:jobId", jobReadRateLimiter, jobController.getJobStatus);
-router.get("/jobs/:jobId/stream", jobReadRateLimiter, jobController.streamJobStatus);
+router.get("/jobs/:jobId/realtime-token", jobReadRateLimiter, jobController.getRealtimeToken);
 
 export default router;

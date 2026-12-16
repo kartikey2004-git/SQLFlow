@@ -20,6 +20,7 @@ const VALID_DIFFICULTIES = new Set(["easy", "medium", "hard"]);
 
 const resolveDifficulty = (raw: string): string => {
   const normalized = raw.trim().toLowerCase();
+
   return VALID_DIFFICULTIES.has(normalized) ? normalized : "medium";
 };
 
@@ -33,6 +34,7 @@ const seedAssignments = async () => {
       const difficulty = resolveDifficulty(assignment.description);
 
       await client.query("BEGIN");
+
       try {
         const upserted = await client.query<{ id: string }>(
           `INSERT INTO assignments (title, question, difficulty, sample_tables)
@@ -51,12 +53,14 @@ const seedAssignments = async () => {
             JSON.stringify(assignment.sampleTables),
           ],
         );
+
         const assignmentId = upserted.rows[0]?.id;
         if (!assignmentId) throw new Error(`Upsert returned no id for "${assignment.title}"`);
 
         await client.query(`DELETE FROM test_cases WHERE assignment_id = $1`, [
           assignmentId,
         ]);
+
         await client.query(
           `INSERT INTO test_cases (assignment_id, name, expected_output_type, expected_output, is_hidden, order_index)
            VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -74,6 +78,7 @@ const seedAssignments = async () => {
         console.log(`Seeded: ${assignment.title}`);
       } catch (error) {
         await client.query("ROLLBACK");
+
         throw error;
       }
     }
@@ -87,6 +92,7 @@ const seedAssignments = async () => {
         RETURNING title`,
         [titles],
       );
+
       for (const row of pruned.rows) console.log(`Pruned: ${row.title}`);
       console.log(`Pruned ${pruned.rowCount} assignments not in seed data`);
     }
@@ -95,12 +101,14 @@ const seedAssignments = async () => {
 
     const revalidateUrl = process.env.WEB_REVALIDATE_URL;
     const revalidateSecret = process.env.REVALIDATE_SECRET;
+
     if (revalidateUrl && revalidateSecret) {
       try {
         const res = await fetch(revalidateUrl, {
           method: "POST",
           headers: { "x-revalidate-secret": revalidateSecret },
         });
+
         console.log(`Web cache revalidate: ${res.status}`);
       } catch (error) {
         console.warn("Web cache revalidate failed:", error);

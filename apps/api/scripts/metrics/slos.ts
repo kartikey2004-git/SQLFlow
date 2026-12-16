@@ -32,6 +32,7 @@ interface SloDef {
 const num = (v: unknown): number | null => {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
+
   return Number.isFinite(n) ? n : null;
 };
 
@@ -48,13 +49,16 @@ export const SLOS: SloDef[] = [
       if (ctx.useRollup) {
         const r = first(s["rollup_select_latency"]);
         const p95 = num(r?.p95_bucket_ms);
+
         return {
           actual: num(r?.under_1s_pct),
           sample: num(r?.selects),
           note: `from daily rollup; p95 ≤ ${p95 ?? "n/a"} ms (bucket bound)`,
         };
       }
+
       const r = first(s["select_latency"]);
+
       return {
         actual: num(r?.under_1s_pct),
         sample: num(r?.selects),
@@ -72,6 +76,7 @@ export const SLOS: SloDef[] = [
       const r = first(s["submissions_reliability"]);
       const completed = num(r?.completed) ?? 0;
       const failed = num(r?.failed) ?? 0;
+
       return {
         actual: num(r?.success_pct),
         sample: completed + failed,
@@ -101,13 +106,16 @@ export const SLOS: SloDef[] = [
       if (ctx.useRollup) {
         const r = first(s["rollup_queue_wait"]);
         const p95 = num(r?.wait_p95_bucket_ms);
+
         return {
           actual: p95 === null ? null : p95 / 1000,
           sample: num(r?.jobs),
           note: "from daily rollup; p95 is a bucket upper bound",
         };
       }
+
       const r = (s["queue_wait"] ?? []).find((row) => row.job_type === "execute_query");
+
       return {
         actual: num(r?.wait_p95_s),
         sample: num(r?.jobs),
@@ -121,11 +129,13 @@ export function evaluateSlos(sections: SectionResults, ctx: SloContext): SloResu
   return SLOS.map((def) => {
     const { actual, sample, note } = def.evaluate(sections, ctx);
     let status: SloStatus;
+
     if (actual === null || sample === null || sample < def.minSample) {
       status = "no_data";
     } else {
       status = def.meets(actual) ? "met" : "breached";
     }
+
     return {
       id: def.id,
       title: def.title,
@@ -148,6 +158,7 @@ export function windowToDays(window: string): number | null {
   const n = Number(m[1]);
   const unit = m[2]!.toLowerCase();
   const perDay: Record<string, number> = { second: 1 / 86400, minute: 1 / 1440, hour: 1 / 24, day: 1, week: 7, month: 30 };
+
   return n * perDay[unit]!;
 }
 
@@ -155,6 +166,7 @@ export function apiAvailabilityFromMetrics(text: string): { availabilityPct: num
   let total = 0;
   let serverErrors = 0;
   const line = /^http_request_duration_seconds_count\{([^}]*)\}\s+([0-9.eE+-]+)\s*$/gm;
+
   for (const m of text.matchAll(line)) {
     const labels = m[1]!;
     if (/route="\/metrics"/.test(labels)) continue;
@@ -163,6 +175,8 @@ export function apiAvailabilityFromMetrics(text: string): { availabilityPct: num
     total += count;
     if (status && status.startsWith("5")) serverErrors += count;
   }
+
   if (total === 0) return { availabilityPct: null, requests: 0 };
+
   return { availabilityPct: Math.round((1 - serverErrors / total) * 100000) / 1000, requests: total };
 }

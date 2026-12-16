@@ -28,6 +28,7 @@ export class ComparatorService {
       const expectedKey = expectedKeys[i];
       if (!actualKey || !expectedKey) return false;
       if (actualKey !== expectedKey) return false;
+
       if (!this.compareValues(actualObj[actualKey], expectedObj[expectedKey])) {
         return false;
       }

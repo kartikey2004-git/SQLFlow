@@ -7,7 +7,11 @@ import type { AssignmentIdBody } from "@sql-learn/validation";
 const enqueue = (type: "init_sandbox" | "reset_sandbox", message: string) =>
   asyncHandler(async (req: Request, res: Response) => {
     const { assignmentId } = req.body as AssignmentIdBody;
-    const jobId = await JobService.submit({ type, userId: req.user!.id, assignmentId, query: "" });
+    const jobId = await JobService.submit(
+      { type, userId: req.user!.id, assignmentId, query: "" },
+      req.header("Idempotency-Key") ?? undefined,
+    );
+
     res.status(202).json(new ApiResponse(202, { jobId }, message));
   });
 

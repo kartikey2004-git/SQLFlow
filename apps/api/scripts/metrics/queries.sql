@@ -130,39 +130,36 @@ WHERE q.created_at >= now() - $1::interval
 
 -- name: queue_wait
 SELECT
-  j.data->>'type' AS job_type,
+  j.type AS job_type,
   count(*) AS jobs,
-  round(percentile_cont(0.50) WITHIN GROUP (ORDER BY extract(epoch FROM j.started_on - j.created_on))::numeric, 3) AS wait_p50_s,
-  round(percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM j.started_on - j.created_on))::numeric, 3) AS wait_p95_s,
-  round(percentile_cont(0.99) WITHIN GROUP (ORDER BY extract(epoch FROM j.started_on - j.created_on))::numeric, 3) AS wait_p99_s,
-  round(percentile_cont(0.50) WITHIN GROUP (ORDER BY extract(epoch FROM j.completed_on - j.started_on))::numeric, 3) AS run_p50_s,
-  round(percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM j.completed_on - j.started_on))::numeric, 3) AS run_p95_s,
+  round(percentile_cont(0.50) WITHIN GROUP (ORDER BY extract(epoch FROM j.started_at - j.created_at))::numeric, 3) AS wait_p50_s,
+  round(percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM j.started_at - j.created_at))::numeric, 3) AS wait_p95_s,
+  round(percentile_cont(0.99) WITHIN GROUP (ORDER BY extract(epoch FROM j.started_at - j.created_at))::numeric, 3) AS wait_p99_s,
+  round(percentile_cont(0.50) WITHIN GROUP (ORDER BY extract(epoch FROM j.finished_at - j.started_at))::numeric, 3) AS run_p50_s,
+  round(percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM j.finished_at - j.started_at))::numeric, 3) AS run_p95_s,
   count(*) FILTER (WHERE j.state = 'failed') AS failed_jobs
-FROM pgboss.job j
-WHERE j.name = 'sandbox_jobs'
-  AND j.started_on IS NOT NULL
-  AND j.completed_on >= now() - $1::interval
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = (j.data->>'userId')::bigint AND u.email LIKE '%@loadtest.invalid')
+FROM app_jobs j
+WHERE j.started_at IS NOT NULL
+  AND j.finished_at >= now() - $1::interval
+  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = j.user_id AND u.email LIKE '%@loadtest.invalid')
 GROUP BY 1
 ORDER BY jobs DESC;
 
 -- name: queue_utilization
 -- params: window, capacity
 SELECT
-  round(100.0 * sum(extract(epoch FROM j.completed_on - j.started_on))
+  round(100.0 * sum(extract(epoch FROM j.finished_at - j.started_at))
         / NULLIF(extract(epoch FROM $1::interval) * $2::int, 0), 2) AS utilization_pct,
   count(*) AS jobs_in_window
-FROM pgboss.job j
-WHERE j.name = 'sandbox_jobs'
-  AND j.started_on IS NOT NULL
-  AND j.completed_on >= now() - $1::interval
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = (j.data->>'userId')::bigint AND u.email LIKE '%@loadtest.invalid');
+FROM app_jobs j
+WHERE j.started_at IS NOT NULL
+  AND j.finished_at >= now() - $1::interval
+  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = j.user_id AND u.email LIKE '%@loadtest.invalid');
 
 -- name: queue_state_now
 -- params:
 SELECT j.state::text AS state, count(*) AS jobs
-FROM pgboss.job j
-WHERE j.name = 'sandbox_jobs'
+FROM app_jobs j
 GROUP BY j.state
 ORDER BY j.state;
 

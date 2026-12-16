@@ -8,8 +8,6 @@ const env = loadApiEnv();
 import { connectPostgres, pool } from "@sql-learn/database";
 import { createApp } from "./app";
 import { logger } from "./utils/logger";
-import { stopBoss } from "./queue/boss";
-import { closeAllStreams } from "./utils/sseRegistry";
 
 const main = async () => {
   await connectPostgres();
@@ -20,6 +18,7 @@ const main = async () => {
   });
 
   let shuttingDown = false;
+
   const shutdown = async (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
@@ -29,13 +28,12 @@ const main = async () => {
       logger.error("Forced exit after shutdown timeout");
       process.exit(1);
     }, 9000);
+
     force.unref();
 
     try {
       server.close();
-      closeAllStreams();
       server.closeIdleConnections?.();
-      await stopBoss(8000);
       await pool.end();
       process.exit(0);
     } catch (err) {

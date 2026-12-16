@@ -16,6 +16,7 @@ export const requestLogger = pinoHttp({
     const existing = req.headers["x-request-id"];
     const id = (Array.isArray(existing) ? existing[0] : existing) ?? randomUUID();
     res.setHeader("X-Request-Id", id);
+
     return id;
   },
   serializers: {

@@ -12,6 +12,7 @@ describe("Login rate limiting", () => {
     );
 
     const responses = [];
+
     for (const attempt of attempts) {
       responses.push(await attempt);
     }

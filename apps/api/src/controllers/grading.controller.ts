@@ -12,7 +12,7 @@ export const gradeSubmission = async (req: Request, res: Response, next: NextFun
       userId: req.user!.id,
       assignmentId,
       query,
-    });
+    }, req.header("Idempotency-Key") ?? undefined);
 
     res.status(202).json(new ApiResponse(202, { jobId }, "Submission queued for grading"));
   } catch (error) {

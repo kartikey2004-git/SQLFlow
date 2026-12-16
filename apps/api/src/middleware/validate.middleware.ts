@@ -7,10 +7,13 @@ export const validateBody =
   <T>(schema: ZodType<T>) =>
   (req: Request, _res: Response, next: NextFunction) => {
     const result = schema.safeParse(req.body);
+
     if (!result.success) {
       next(new ApiError(400, "Validation failed", formatZodError(result.error)));
+
       return;
     }
+
     req.body = result.data;
     next();
   };

@@ -1,13 +1,14 @@
+import "dotenv/config";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "@sql-learn/auth";
 import { pool } from "@sql-learn/database";
-import { getBoss } from "./queue/boss";
-import { parseCorsOrigins } from "./config/env";
+import { loadApiEnv, parseCorsOrigins } from "./config/env";
 import { ApiError } from "./utils/ApiError";
 import { logger, requestLogger } from "./utils/logger";
+import { trackServerError } from "./utils/errorTracking";
 import { registry, httpRequestDuration } from "./utils/metrics";
 import assignmentRoutes from "./routes/assignment.routes";
 import sandboxRoutes from "./routes/sandbox.routes";
@@ -16,13 +17,16 @@ import hintRoutes from "./routes/hint.routes";
 import cleanupRoutes from "./routes/cleanup.routes";
 
 export const createApp = () => {
+  if (process.env.NODE_ENV === "production") loadApiEnv();
   const app = express();
   app.set("trust proxy", 1);
 
   const corsOrigin = parseCorsOrigins(process.env.CORS_ORIGIN);
+
   if (corsOrigin.length === 0) {
     throw new Error("CORS_ORIGIN must be set - refusing to start without it (see .env.example)");
   }
+
   app.use(cors({ origin: corsOrigin, credentials: true }));
 
   app.use((_req, res, next) => {
@@ -44,6 +48,7 @@ export const createApp = () => {
         durationSeconds,
       );
     });
+
     next();
   });
 
@@ -58,9 +63,7 @@ export const createApp = () => {
   app.get("/health", async (_req, res) => {
     try {
       await pool.query("SELECT 1");
-      const boss = await getBoss();
-      const queueOk = (await boss.getQueue("sandbox_jobs")) !== null;
-      res.json({ ok: true, postgres: true, queue: queueOk });
+      res.json({ ok: true, postgres: true });
     } catch (error) {
       logger.error({ err: error }, "Health check failed");
       res.status(503).json({ ok: false });
@@ -69,15 +72,19 @@ export const createApp = () => {
 
   app.get("/metrics", async (req, res) => {
     const token = process.env.METRICS_TOKEN;
+
     if (token) {
       if (req.header("x-metrics-token") !== token) {
         res.status(401).json({ success: false, message: "Unauthorized" });
+
         return;
       }
     } else if (process.env.NODE_ENV === "production") {
       res.status(404).end();
+
       return;
     }
+
     res.set("Content-Type", registry.contentType);
     res.end(await registry.metrics());
   });
@@ -89,10 +96,15 @@ export const createApp = () => {
   app.use("/cleanup", cleanupRoutes);
 
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
-    (req.log ?? logger).error({ err }, err.message);
+    (req.log ?? logger).error({ errorType: err.name, statusCode: (err as ApiError).statusCode ?? 500 }, "Request failed");
+
+    if (!(err instanceof ApiError)) {
+      void trackServerError(err, `${req.method} ${req.route?.path ?? "unmatched"}`).catch(() => {});
+    }
 
     const bodyErr = err as Error & { status?: number; statusCode?: number; type?: string };
     const bodyStatus = bodyErr.status ?? bodyErr.statusCode;
+
     if (
       !(err instanceof ApiError) &&
       typeof bodyErr.type === "string" &&
@@ -125,3 +137,5 @@ export const createApp = () => {
 
   return app;
 };
+
+export default createApp();

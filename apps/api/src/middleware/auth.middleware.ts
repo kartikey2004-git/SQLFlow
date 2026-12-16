@@ -17,6 +17,7 @@ const getBetterAuthSession = (req: Request) =>
 
 export const requireAuth = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
   const result = await getBetterAuthSession(req);
+
   if (!result) {
     throw new ApiError(401, "Authentication required");
   }
@@ -26,28 +27,6 @@ export const requireAuth = asyncHandler(async (req: Request, _res: Response, nex
     role: (result.user as { role?: UserRole }).role ?? "student",
     sessionId: result.session.id,
   };
+
   next();
 });
-
-export const optionalAuth = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
-  const result = await getBetterAuthSession(req);
-  if (result) {
-    req.user = {
-      id: Number(result.user.id),
-      role: (result.user as { role?: UserRole }).role ?? "student",
-      sessionId: result.session.id,
-    };
-  }
-  next();
-});
-
-export const requireRole = (...roles: UserRole[]) =>
-  (req: Request, _res: Response, next: NextFunction) => {
-    if (!req.user) {
-      throw new ApiError(401, "Authentication required");
-    }
-    if (!roles.includes(req.user.role)) {
-      throw new ApiError(403, "Insufficient permissions");
-    }
-    next();
-  };

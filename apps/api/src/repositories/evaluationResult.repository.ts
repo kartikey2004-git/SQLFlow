@@ -10,26 +10,6 @@ export interface EvaluationResultRow {
 }
 
 export const EvaluationResultRepository = {
-  async bulkInsert(
-    submissionId: number,
-    results: { testCaseId: number; passed: boolean; details?: unknown }[],
-  ): Promise<void> {
-    if (results.length === 0) return;
-
-    const values: unknown[] = [];
-    const rows = results.map((r, i) => {
-      values.push(submissionId, r.testCaseId, r.passed, r.details ? JSON.stringify(r.details) : null);
-      const base = i * 4;
-      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4})`;
-    });
-
-    await pool.query(
-      `INSERT INTO evaluation_results (submission_id, test_case_id, passed, details)
-       VALUES ${rows.join(", ")}`,
-      values,
-    );
-  },
-
   async bulkUpsert(
     submissionId: number,
     results: { testCaseId: number; passed: boolean; details?: unknown }[],
@@ -40,6 +20,7 @@ export const EvaluationResultRepository = {
     const rows = results.map((r, i) => {
       values.push(submissionId, r.testCaseId, r.passed, r.details ? JSON.stringify(r.details) : null);
       const base = i * 4;
+
       return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4})`;
     });
 
@@ -57,6 +38,7 @@ export const EvaluationResultRepository = {
       `SELECT * FROM evaluation_results WHERE submission_id = $1 ORDER BY id ASC`,
       [submissionId],
     );
+
     return result.rows;
   },
 };

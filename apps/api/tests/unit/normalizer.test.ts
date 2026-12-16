@@ -14,6 +14,7 @@ describe("NormalizerService.normalizeQueryResult", () => {
     const result = NormalizerService.normalizeQueryResult(
       queryResult([{ a: null }, { a: undefined }]),
     );
+
     expect(result.rows.every((r) => r.a === null)).toBe(true);
   });
 
@@ -45,6 +46,7 @@ describe("NormalizerService.normalizeExpectedOutput", () => {
       type: "table",
       value: [{ id: 1, name: "Alice" }],
     });
+
     expect(result.rowCount).toBe(1);
     expect(result.columns).toEqual(["id", "name"]);
   });
@@ -59,6 +61,7 @@ describe("NormalizerService.normalizeExpectedOutput", () => {
       type: "column",
       value: [3, 1, 2],
     });
+
     expect(result.rows.map((r) => r.value)).toEqual([1, 2, 3]);
   });
 });

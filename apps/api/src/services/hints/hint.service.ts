@@ -15,7 +15,7 @@ const FALLBACK_HINT_TEXT =
   "Focus on which SQL clause matches what the question is asking for, and double-check your table and column names against the schema shown above.";
 
 export interface HintResult {
-  hintLevel: number;
+  hintLevel: 1 | 2 | 3 | 4;
   hintText: string;
   conceptTag: string | null;
   requestsRemaining: number;
@@ -34,16 +34,19 @@ export class HintService {
 
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
     const recentCount = await HintRequestRepository.countSince(userId, oneHourAgo);
+
     if (recentCount >= MAX_HINTS_PER_HOUR) {
       throw new ApiError(429, "Hint rate limit exceeded - try again later");
     }
 
     const assignmentHintCount = await HintRequestRepository.countForAssignment(userId, assignmentId);
+
     if (assignmentHintCount >= MAX_HINTS_PER_ASSIGNMENT) {
       throw new ApiError(429, `Maximum of ${MAX_HINTS_PER_ASSIGNMENT} hints per assignment reached`);
     }
 
     const assignment = await AssignmentRepository.findInternalById(assignmentId);
+
     if (!assignment) {
       throw new ApiError(404, "Assignment not found");
     }
@@ -54,6 +57,7 @@ export class HintService {
 
     for (let attempt = 0; attempt <= MAX_REGENERATION_ATTEMPTS; attempt++) {
       let generated;
+
       try {
         generated = await HintProvider.generate({
           assignmentQuestion: assignment.question,
@@ -65,12 +69,15 @@ export class HintService {
       } catch (err) {
         if (isQuotaError(err)) {
           logger.warn("Hint provider quota exceeded");
+
           throw new ApiError(429, "Hints are busy right now. Please try again in a minute.");
         }
+
         throw err;
       }
 
       const leakResult = LeakDetectionService.check(generated.hintText, assignment.solution_sql);
+
       if (!leakResult.leaked) {
         await HintRequestRepository.create({
           userId,
@@ -85,6 +92,7 @@ export class HintService {
           outputTokens: generated.outputTokens,
           leakCheckPassed: true,
         });
+
         return { hintLevel, hintText: generated.hintText, conceptTag: generated.conceptTag, requestsRemaining };
       }
 
@@ -101,11 +109,13 @@ export class HintService {
       hintText: FALLBACK_HINT_TEXT,
       leakCheckPassed: false,
     });
+
     return { hintLevel, hintText: FALLBACK_HINT_TEXT, conceptTag: null, requestsRemaining };
   }
 
   static async getHintHistory(userId: number, assignmentId?: number) {
     const history = await HintRequestRepository.findHistory(userId, assignmentId);
+
     return history.map((h) => ({
       hintLevel: h.hint_level,
       hintText: h.hint_text,

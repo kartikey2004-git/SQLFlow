@@ -17,6 +17,7 @@ const migrateAuthAccounts = async () => {
       where: { user_id: user.id, provider_id: CREDENTIAL_PROVIDER_ID },
       select: { id: true },
     });
+
     if (existing) {
       skipped++;
       continue;
@@ -31,6 +32,7 @@ const migrateAuthAccounts = async () => {
         password: user.password_hash,
       },
     });
+
     migrated++;
     console.log(`Migrated credential account for ${user.email} (user_id=${user.id})`);
   }

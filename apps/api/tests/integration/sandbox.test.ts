@@ -43,6 +43,7 @@ describe("Sandbox lifecycle (database per student)", () => {
          FROM pg_roles WHERE rolname = $1`,
       [`student_u${userId}`],
     );
+
     expect(role.rows[0]).toMatchObject({
       rolsuper: false,
       rolcreatedb: false,
@@ -51,11 +52,13 @@ describe("Sandbox lifecycle (database per student)", () => {
       rolbypassrls: false,
       rolcanlogin: true,
     });
+
     const members = await getSandboxAdminPool().query(
       `SELECT 1 FROM pg_auth_members m JOIN pg_roles g ON g.oid = m.roleid
         WHERE m.member = (SELECT oid FROM pg_roles WHERE rolname = $1) AND g.rolname LIKE 'pg\\_%'`,
       [`student_u${userId}`],
     );
+
     expect(members.rowCount).toBe(0);
   });
 
@@ -76,6 +79,7 @@ describe("Sandbox lifecycle (database per student)", () => {
        DELETE FROM notes WHERE id = 1;
        SELECT body FROM notes ORDER BY id;`,
     );
+
     expect(r.aborted).toBe(false);
     expect(r.statements.map((s) => s.command)).toEqual(["CREATE", "INSERT", "UPDATE", "DELETE", "SELECT"]);
     expect(r.statements[1]!.rowCount).toBe(3);
@@ -94,6 +98,7 @@ describe("Sandbox lifecycle (database per student)", () => {
       `BEGIN; INSERT INTO notes (body) VALUES ('s1'); SAVEPOINT a; INSERT INTO notes (body) VALUES ('s2');
        ROLLBACK TO SAVEPOINT a; RELEASE SAVEPOINT a; COMMIT;`,
     );
+
     expect(sp.aborted).toBe(false);
     const rows = await ExecutionService.executeQuery(userId, assignmentId, "SELECT body FROM notes WHERE body IN ('gone','kept','s1','s2') ORDER BY body");
     expect(rows.statements[0]!.rows).toEqual([{ body: "kept" }, { body: "s1" }]);
@@ -129,6 +134,7 @@ describe("Sandbox lifecycle (database per student)", () => {
        SELECT * INTO copy_of_widgets FROM public.widgets;
        TRUNCATE copy_of_widgets; DROP TABLE copy_of_widgets; DROP VIEW pricey; DROP SEQUENCE s1;`,
     );
+
     expect(r.aborted).toBe(false);
     expect(r.statements.at(-1)!.command).toBe("DROP");
   });
@@ -143,6 +149,7 @@ describe("Sandbox lifecycle (database per student)", () => {
       (c, d) => runScript(c, "SET statement_timeout = 0; SELECT pg_sleep(30);", d),
       1500,
     );
+
     expect(Date.now() - t0).toBeLessThan(10_000);
     expect(r.aborted).toBe(true);
     expect(r.statements.at(-1)!.error?.code).toBe("57014");
@@ -193,6 +200,7 @@ describe("Sandbox lifecycle (database per student)", () => {
        VALUES ($1, 'row inserted', 'count', '1', 'SELECT count(*) FROM public.widgets WHERE id = 99', false, 0)`,
       [dmlAssignment],
     );
+
     await SandboxService.initSandbox(userId, dmlAssignment);
     const ok = await GradingService.gradeSubmission(userId, dmlAssignment, "INSERT INTO widgets VALUES (99, 1);");
     expect(ok.passed).toBe(true);

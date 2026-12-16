@@ -27,6 +27,7 @@ describe("Auth flow", () => {
     const res = await request(app)
       .post("/auth/sign-up/email")
       .send({ email, password, name: "Duplicate" });
+
     expect(res.status).toBeGreaterThanOrEqual(400);
   });
 
@@ -34,6 +35,7 @@ describe("Auth flow", () => {
     const res = await request(app)
       .post("/auth/sign-up/email")
       .send({ email: `weak_${Date.now()}@example.com`, password: "short", name: "X" });
+
     expect(res.status).toBe(400);
   });
 
@@ -56,6 +58,7 @@ describe("Auth flow", () => {
     const res = await request(app)
       .post("/auth/sign-in/email")
       .send({ email: "nobody-at-all@example.com", password: "whatever123" });
+
     expect(res.status).toBe(401);
   });
 

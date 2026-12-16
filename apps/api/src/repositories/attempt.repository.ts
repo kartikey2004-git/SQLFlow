@@ -37,11 +37,13 @@ export const AttemptRepository = {
        RETURNING *`,
       [userId, assignmentId],
     );
+
     return result.rows[0]!;
   },
 
   async findById(id: number): Promise<AttemptRow | null> {
     const result = await pool.query<AttemptRow>(`SELECT * FROM attempts WHERE id = $1`, [id]);
+
     return result.rows[0] ?? null;
   },
 
@@ -50,6 +52,7 @@ export const AttemptRepository = {
       `SELECT * FROM attempts WHERE user_id = $1 AND assignment_id = $2`,
       [userId, assignmentId],
     );
+
     return result.rows[0] ?? null;
   },
 
@@ -58,6 +61,7 @@ export const AttemptRepository = {
       `UPDATE attempts SET sandbox_db = $2, sandbox_provisioned_at = now() WHERE id = $1 RETURNING *`,
       [id, sandboxDb],
     );
+
     return result.rows[0]!;
   },
 
@@ -66,6 +70,7 @@ export const AttemptRepository = {
       `SELECT * FROM attempts WHERE sandbox_db IS NOT NULL AND last_attempt_at < $1`,
       [cutoff],
     );
+
     return result.rows;
   },
 
@@ -73,6 +78,7 @@ export const AttemptRepository = {
     const result = await pool.query<{ sandbox_db: string }>(
       `SELECT sandbox_db FROM attempts WHERE sandbox_db IS NOT NULL`,
     );
+
     return result.rows.map((r) => r.sandbox_db);
   },
 
@@ -91,9 +97,11 @@ export const AttemptRepository = {
       values.push(updates.lastQuery);
       setClauses.push(`last_query = $${values.length}`);
     }
+
     if (updates.incrementAttempt) {
       setClauses.push(`attempt_count = attempts.attempt_count + 1`);
     }
+
     if (updates.markCompleted) {
       setClauses.push(`status = 'completed'`, `completed_at = now()`);
     }
@@ -105,6 +113,7 @@ export const AttemptRepository = {
        RETURNING *`,
       values,
     );
+
     return result.rows[0]!;
   },
 
@@ -117,13 +126,8 @@ export const AttemptRepository = {
        ORDER BY a.last_attempt_at DESC`,
       [userId],
     );
+
     return result.rows;
   },
 
-  async deleteForUser(userId: number, assignmentId: number): Promise<void> {
-    await pool.query(`DELETE FROM attempts WHERE user_id = $1 AND assignment_id = $2`, [
-      userId,
-      assignmentId,
-    ]);
-  },
 };

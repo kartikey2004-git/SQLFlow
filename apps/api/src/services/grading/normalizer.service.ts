@@ -27,6 +27,7 @@ export class NormalizerService {
       const trimmed = value.trim();
 
       const num = Number(trimmed);
+
       if (trimmed !== "" && !isNaN(num) && String(num) === trimmed) {
         if (Number.isFinite(num) && !Number.isInteger(num)) {
           return (
@@ -34,6 +35,7 @@ export class NormalizerService {
             Math.pow(10, this.FLOAT_PRECISION)
           );
         }
+
         return num;
       }
 
@@ -68,6 +70,7 @@ export class NormalizerService {
 
     for (const key of sortedKeys) {
       const originalKey = Object.keys(source).find((k) => k.toLowerCase() === key);
+
       if (originalKey) {
         normalized[key] = this.normalizeValue(source[originalKey]);
       }
@@ -82,6 +85,7 @@ export class NormalizerService {
     normalizedRows.sort((a, b) => {
       const aStr = JSON.stringify(a, Object.keys(a).sort());
       const bStr = JSON.stringify(b, Object.keys(b).sort());
+
       return aStr.localeCompare(bStr);
     });
 
@@ -111,6 +115,7 @@ export class NormalizerService {
         normalizedTableRows.sort((a, b) => {
           const aStr = JSON.stringify(a, Object.keys(a).sort());
           const bStr = JSON.stringify(b, Object.keys(b).sort());
+
           return aStr.localeCompare(bStr);
         });
 
@@ -141,6 +146,7 @@ export class NormalizerService {
         const normalizedColumnValues = columnValues.map((val) =>
           this.normalizeValue(val),
         );
+
         const columnRows: NormalizedRow[] = normalizedColumnValues.map(
           (val) => ({ value: val }),
         );
@@ -170,6 +176,7 @@ export class NormalizerService {
       case "row": {
         const rowValue =
           typeof value === "object" && value !== null ? value : {};
+
         const normalizedRow = this.normalizeRow(rowValue);
 
         return {

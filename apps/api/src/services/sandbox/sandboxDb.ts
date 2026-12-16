@@ -8,6 +8,7 @@ let adminPool: pg.Pool | undefined;
 function adminUrl(): URL {
   const raw = process.env.SANDBOX_ADMIN_DATABASE_URL;
   if (!raw) throw new Error("SANDBOX_ADMIN_DATABASE_URL is not set");
+
   return new URL(raw);
 }
 
@@ -19,9 +20,11 @@ export function getSandboxAdminPool(): pg.Pool {
       connectionTimeoutMillis: 10_000,
       idleTimeoutMillis: 30_000,
     });
+
     adminPool.on("error", () => {
     });
   }
+
   return adminPool;
 }
 
@@ -34,12 +37,14 @@ export async function closeSandboxAdminPool(): Promise<void> {
 export function adminUrlForDb(database: string): string {
   const u = adminUrl();
   u.pathname = `/${encodeURIComponent(database)}`;
+
   return u.toString();
 }
 
 function rolePassword(role: string): string {
   const secret = process.env.SANDBOX_ROLE_SECRET;
   if (!secret) throw new Error("SANDBOX_ROLE_SECRET is not set");
+
   return createHmac("sha256", secret).update(role).digest("hex");
 }
 
@@ -48,6 +53,7 @@ export function roleUrlForDb(role: string, database: string): string {
   u.username = role;
   u.password = rolePassword(role);
   u.pathname = `/${encodeURIComponent(database)}`;
+
   return u.toString();
 }
 

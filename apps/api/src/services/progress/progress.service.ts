@@ -25,6 +25,7 @@ const toProgressData = (attempt: {
 export class ProgressService {
   static async getOrCreateProgress(userId: number, assignmentId: number): Promise<ProgressData> {
     const attempt = await AttemptRepository.getOrCreate(userId, assignmentId);
+
     return toProgressData(attempt);
   }
 
@@ -35,11 +36,7 @@ export class ProgressService {
   ): Promise<ProgressData> {
     const { lastQuery, incrementAttempt } = updates;
     const attempt = await AttemptRepository.update(userId, assignmentId, { lastQuery, incrementAttempt });
-    return toProgressData(attempt);
-  }
 
-  static async markCompletedFromGrading(userId: number, assignmentId: number): Promise<ProgressData> {
-    const attempt = await AttemptRepository.update(userId, assignmentId, { markCompleted: true });
     return toProgressData(attempt);
   }
 
@@ -47,6 +44,7 @@ export class ProgressService {
     userId: number,
   ): Promise<Array<{ assignmentId: number; assignmentTitle: string; progress: ProgressData }>> {
     const attempts = await AttemptRepository.findAllForUser(userId);
+
     return attempts.map((attempt) => ({
       assignmentId: attempt.assignment_id,
       assignmentTitle: attempt.assignment_title,
@@ -54,7 +52,4 @@ export class ProgressService {
     }));
   }
 
-  static async deleteProgress(userId: number, assignmentId: number): Promise<void> {
-    await AttemptRepository.deleteForUser(userId, assignmentId);
-  }
 }

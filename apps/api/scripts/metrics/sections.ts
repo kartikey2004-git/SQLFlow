@@ -24,8 +24,10 @@ export function parseSections(text: string): MetricSection[] {
     const sql = current.body.join("\n").trim();
     const hasStatement = current.body.some((line) => {
       const t = line.trim();
+
       return t !== "" && !t.startsWith("--");
     });
+
     if (!hasStatement) throw new Error(`metrics section "${current.name}" has no SQL`);
     sections.push({
       name: current.name,
@@ -37,29 +39,36 @@ export function parseSections(text: string): MetricSection[] {
 
   for (const line of text.split(/\r?\n/)) {
     const name = NAME_LINE.exec(line);
+
     if (name) {
       flush();
       if (sections.some((s) => s.name === name[1])) throw new Error(`duplicate metrics section "${name[1]}"`);
       current = { name: name[1]!, target: "app", params: null, body: [] };
       continue;
     }
+
     if (!current) continue;
 
     if (current.body.length === 0) {
       const db = DB_LINE.exec(line);
+
       if (db) {
         if (db[1] !== "sandbox" && db[1] !== "app") throw new Error(`unknown db "${db[1]}" in "${current.name}"`);
         current.target = db[1] as Target;
         continue;
       }
+
       const params = PARAMS_LINE.exec(line);
+
       if (params) {
         const names = params[1]!.split(",").map((p) => p.trim()).filter(Boolean);
+
         for (const n of names) {
           if (!(PARAM_NAMES as readonly string[]).includes(n)) {
             throw new Error(`unknown param "${n}" in "${current.name}"`);
           }
         }
+
         current.params = names as ParamName[];
         continue;
       }
@@ -67,7 +76,9 @@ export function parseSections(text: string): MetricSection[] {
 
     current.body.push(line);
   }
+
   flush();
+
   return sections;
 }
 
@@ -75,6 +86,7 @@ export function paramValues(section: MetricSection, values: Record<ParamName, un
   return section.params.map((p) => {
     const v = values[p];
     if (v === undefined) throw new Error(`section "${section.name}" needs param "${p}" but none was given`);
+
     return v;
   });
 }

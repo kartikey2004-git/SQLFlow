@@ -13,10 +13,12 @@ export async function splitStatements(sql: string): Promise<string[]> {
     const stmts = parsed.stmts ?? [];
     if (stmts.length === 0) return [];
     const buf = Buffer.from(sql, "utf8");
+
     return stmts
       .map((s) => {
         const start = s.stmt_location ?? 0;
         const end = s.stmt_len ? start + s.stmt_len : buf.length;
+
         return buf.subarray(start, end).toString("utf8").trim();
       })
       .filter((text) => text.length > 0);
@@ -33,6 +35,7 @@ function readBatch(cursor: Cursor<Record<string, unknown>>, n: number) {
     });
   });
 }
+
 function closeCursor(cursor: Cursor<Record<string, unknown>>) {
   return new Promise<void>((resolve) => cursor.close(() => resolve()));
 }
@@ -60,24 +63,30 @@ export async function runScript(
   for (let i = 0; i < texts.length; i++) {
     const t0 = Date.now();
     const cursor = client.query(new Cursor<Record<string, unknown>>(texts[i]!));
+
     try {
       const rows: Record<string, unknown>[] = [];
       let truncated = false;
       let bytes = 0;
       let meta: CursorResult = { command: null, rowCount: null };
+
       for (;;) {
         const batch = await readBatch(cursor, BATCH);
         meta = batch.result;
+
         for (const row of batch.rows) {
           if (rows.length >= ROW_CAP || bytes >= BYTE_CAP) {
             truncated = true;
             break;
           }
+
           bytes += Buffer.byteLength(JSON.stringify(row));
           rows.push(row);
         }
+
         if (truncated || batch.rows.length < BATCH) break;
       }
+
       if (truncated) await closeCursor(cursor);
       statements.push({
         index: i,
@@ -104,6 +113,7 @@ export async function runScript(
           position: e.position ? Number(e.position) : undefined,
         },
       });
+
       aborted = true;
       break;
     }

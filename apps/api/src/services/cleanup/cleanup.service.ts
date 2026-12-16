@@ -1,19 +1,20 @@
 import { pool } from "@sql-learn/database";
 import { SubmissionRepository } from "../../repositories/submission.repository";
-import { getBoss, MAINTENANCE_QUEUE } from "../../queue/boss";
-import type { MaintenanceJobPayload } from "../../queue/types";
+import { inngest } from "../../workflows/client";
 import { MetricsRollupService, type RollupResult } from "../metrics/rollup.service";
 
 export class CleanupService {
   static async reconcileStaleSubmissions(staleMinutes = 5): Promise<{ reconciled: number }> {
     const cutoff = new Date(Date.now() - staleMinutes * 60 * 1000);
     const stale = await SubmissionRepository.findStaleEvaluating(cutoff);
+
     for (const submission of stale) {
       await SubmissionRepository.updateResult(submission.id, {
         status: "failed",
         errorMessage: "Reconciled: submission was stuck evaluating past the stale threshold",
       });
     }
+
     return { reconciled: stale.length };
   }
 
@@ -21,19 +22,22 @@ export class CleanupService {
     const r = await pool.query(`DELETE FROM query_executions WHERE created_at < now() - ($1::int * interval '1 day')`, [
       daysToKeep,
     ]);
+
     return { deleted: r.rowCount ?? 0 };
   }
 
   static async deleteExpiredAuthRows(): Promise<{ deleted: number }> {
     const sessions = await pool.query(`DELETE FROM sessions WHERE expires_at < now()`);
     const verifications = await pool.query(`DELETE FROM verifications WHERE expires_at < now()`);
+
     return { deleted: (sessions.rowCount ?? 0) + (verifications.rowCount ?? 0) };
   }
 
   static async enqueueSandboxMaintenance(daysToKeep: number): Promise<string | null> {
-    const boss = await getBoss();
-    const payload: MaintenanceJobPayload = { daysToKeep };
-    return boss.send(MAINTENANCE_QUEUE, payload, { singletonKey: "sandbox-maintenance" });
+    const id = crypto.randomUUID();
+    await inngest.send({ id, name: "sandbox/cleanup.requested", data: { daysToKeep } });
+
+    return id;
   }
 
   static async performFullCleanup(daysToKeep: number): Promise<{
@@ -48,6 +52,7 @@ export class CleanupService {
     const { deleted } = await this.deleteOldQueryExecutions(daysToKeep);
     const { deleted: expiredAuthRowsDeleted } = await this.deleteExpiredAuthRows();
     const sandboxMaintenanceJobId = await this.enqueueSandboxMaintenance(daysToKeep);
+
     return {
       staleSubmissionsReconciled: reconciled,
       rollup,
@@ -67,7 +72,9 @@ export class CleanupService {
               (SELECT count(*) FROM submissions WHERE status = 'evaluating') AS evaluating,
               (SELECT count(*) FROM query_executions) AS executions`,
     );
+
     const row = r.rows[0]!;
+
     return {
       provisionedSandboxes: Number(row.sandboxes),
       evaluatingSubmissions: Number(row.evaluating),
