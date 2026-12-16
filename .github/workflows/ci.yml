@@ -100,14 +100,16 @@ jobs:
           restore-keys: turbo-api-${{ runner.os }}-
 
       - name: Run migrations against the test database
-        working-directory: apps/api
-        run: bun run migrate:test up
+        working-directory: packages/database
+        env:
+          DIRECT_URL: postgres://ci:ci_password@localhost:5432/sql-learn-test
+        run: bun run db:migrate:deploy
 
       - name: Typecheck
-        run: bunx turbo run typecheck --filter=@sql-learn/api
+        run: bunx turbo run typecheck --filter=@sql-learn/api --filter=@sql-learn/workflows
 
       - name: Lint
-        run: bunx turbo run lint --filter=@sql-learn/api
+        run: bunx turbo run lint --filter=@sql-learn/api --filter=@sql-learn/workflows
 
       - name: Test (including the adversarial sandbox security suite)
         run: bunx turbo run test --filter=@sql-learn/api
@@ -140,12 +142,6 @@ jobs:
       - name: Test
         run: bunx turbo run test --filter=@sql-learn/web
 
-      - name: Landing lint, typecheck and build
-        run: |
-          bunx turbo run lint --filter=@sql-learn/landing
-          bunx turbo run typecheck --filter=@sql-learn/landing
-          bunx turbo run build --filter=@sql-learn/landing
-
       - name: Build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:5000
@@ -159,8 +155,6 @@ jobs:
         include:
           - name: sqlflow-api
             dockerfile: apps/api/Dockerfile
-          - name: sqlflow-worker
-            dockerfile: apps/api/Dockerfile.worker
     steps:
       - uses: actions/checkout@v4
 
