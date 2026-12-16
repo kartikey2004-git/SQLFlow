@@ -218,6 +218,8 @@ model app_jobs {
   output          Json?
   idempotency_key String?
   created_at      DateTime     @default(now()) @db.Timestamptz(6)
+  started_at      DateTime?    @db.Timestamptz(6)
+  finished_at     DateTime?    @db.Timestamptz(6)
   updated_at      DateTime     @default(now()) @db.Timestamptz(6)
   users           users        @relation(fields: [user_id], references: [id], onDelete: Cascade)
   assignments     assignments  @relation(fields: [assignment_id], references: [id], onDelete: Cascade)
@@ -225,6 +227,7 @@ model app_jobs {
 
   @@unique([user_id, idempotency_key], map: "app_jobs_user_id_idempotency_key_idx", where: raw("(idempotency_key IS NOT NULL)"))
   @@unique([user_id], map: "app_jobs_one_active_per_user_idx", where: raw("(state = ANY (ARRAY['created'::text, 'active'::text]))"))
+  @@index([finished_at], map: "app_jobs_finished_at_idx", where: raw("(finished_at IS NOT NULL)"))
 }
 
 model app_outbox {
