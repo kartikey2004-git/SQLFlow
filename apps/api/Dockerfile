@@ -17,7 +17,7 @@ FROM build AS local
 RUN apk add --no-cache nodejs
 WORKDIR /repo
 
-FROM node:24-alpine AS runtime
+FROM node:25-alpine AS runtime
 RUN apk add --no-cache tini \
  && addgroup -S app && adduser -S app -G app
 WORKDIR /repo
