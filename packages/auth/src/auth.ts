@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
 import { prisma } from "@sql-learn/database";
 import { PasswordService } from "./password.service";
 
@@ -29,6 +30,24 @@ export const auth = betterAuth({
     .map((o) => o.trim())
     .filter(Boolean),
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+  databaseHooks: {
+    user: {
+      create: {
+        // Pilot guard: cap total accounts so free-tier quotas cannot be exhausted by the public.
+        before: async () => {
+          const max = Number(process.env.MAX_USERS);
+
+          if (!Number.isFinite(max) || max <= 0) return;
+
+          const count = await prisma.users.count({ where: { deleted_at: null } });
+
+          if (count >= max) {
+            throw new APIError("FORBIDDEN", { message: "Sign-ups are closed for this pilot." });
+          }
+        },
+      },
+    },
+  },
   advanced: {
     useSecureCookies: process.env.NODE_ENV === "production",
     ...(process.env.COOKIE_DOMAIN

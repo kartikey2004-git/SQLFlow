@@ -31,4 +31,4 @@ ENV NODE_ENV=production \
 WORKDIR /repo/apps/api
 EXPOSE 8080
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node_modules/.bin/tsx", "src/dev.ts"]
+CMD ["node_modules/.bin/tsx", "src/server.ts"]

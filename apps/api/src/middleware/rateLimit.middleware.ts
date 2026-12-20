@@ -38,7 +38,7 @@ function limiter(
 
   const ratelimit = new Ratelimit({
     redis,
-    limiter: Ratelimit.slidingWindow(limit, `${windowSeconds} s`),
+    limiter: Ratelimit.fixedWindow(limit, `${windowSeconds} s`),
     prefix: `sqlflow:ratelimit:${name}`,
   });
 

@@ -174,6 +174,10 @@ export const JobService = {
         data: {
           jobId: row.id,
           attemptKey: `${row.user_id}:${row.assignment_id}`,
+          // A student's assignments share one sandbox, so their sandbox jobs run one at a time.
+          lockKey: row.event_name.startsWith("hints/")
+            ? `hint:${row.user_id}:${row.assignment_id}`
+            : `sandbox:${row.user_id}`,
         },
       });
 

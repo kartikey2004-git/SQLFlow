@@ -6,7 +6,7 @@ import { SandboxService } from "./sandbox.service";
 import { ScriptDeadline, runScript } from "./scriptRunner";
 import { roleUrlForDb, studentRole } from "./sandboxDb";
 import { queryExecutionDuration, queryTimeoutTotal } from "../../utils/metrics";
-import { VercelSandbox } from "./vercelSandbox";
+import { SandboxDbMissingError, VercelSandbox } from "./vercelSandbox";
 
 const { Client } = pg;
 
@@ -105,7 +105,7 @@ export class ExecutionService {
       let sandbox;
 
       try {
-        sandbox = await VercelSandbox.existingStudent(userId, assignmentId);
+        sandbox = await VercelSandbox.existingStudent(userId);
       } catch (error) {
         if (
           (error as { response?: { status?: number } }).response?.status === 404
@@ -122,7 +122,8 @@ export class ExecutionService {
       try {
         const size = await VercelSandbox.run(
           sandbox,
-          VercelSandbox.name(userId, assignmentId),
+          userId,
+          assignmentId,
           "SELECT pg_database_size(current_database()) AS bytes",
         );
 
@@ -133,11 +134,16 @@ export class ExecutionService {
           );
         }
 
-        result = await VercelSandbox.run(
-          sandbox,
-          VercelSandbox.name(userId, assignmentId),
-          query,
-        );
+        result = await VercelSandbox.run(sandbox, userId, assignmentId, query);
+      } catch (error) {
+        if (error instanceof SandboxDbMissingError) {
+          throw new ExecutionServiceError(
+            "SANDBOX_NOT_FOUND",
+            "Your sandbox for this assignment is missing. Reset it and try again.",
+          );
+        }
+
+        throw error;
       } finally {
         await sandbox.stop();
       }

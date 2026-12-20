@@ -142,7 +142,7 @@ export class GradingService {
   ): Promise<GradingResult> {
     const grading =
       process.env.SANDBOX_BACKEND === "vercel"
-        ? await VercelSandbox.grading(assignmentId)
+        ? await VercelSandbox.beginGrading(userId, assignmentId)
         : null;
 
     const local = grading
@@ -151,7 +151,7 @@ export class GradingService {
 
     const runSql = (sql: string) =>
       grading
-        ? VercelSandbox.run(grading.sandbox, grading.name, sql)
+        ? grading.run(sql)
         : withStudentConnection(local!.role, local!.db, (client, deadline) =>
             runScript(client, sql, deadline),
           );
@@ -285,7 +285,7 @@ export class GradingService {
         results,
       };
     } finally {
-      if (grading) await grading.sandbox.stop().catch(() => {});
+      if (grading) await grading.finish().catch(() => {});
     }
   }
 }

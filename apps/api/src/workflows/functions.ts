@@ -97,6 +97,21 @@ async function perform(
       };
     }
 
+    // Free-tier quotas (sandbox creation, rate allocation) surface as 402/429 from the sandbox API.
+    const sandboxStatus = (error as { response?: { status?: number } } | null)?.response?.status;
+
+    if (sandboxStatus === 402 || sandboxStatus === 429) {
+      await trackServerError(error, `workflow:${type}:capacity`).catch(() => {});
+
+      return {
+        error: {
+          type: "SANDBOX_CAPACITY",
+          message: "Sandboxes are at capacity right now. Please try again in a few minutes.",
+          statusCode: 503,
+        },
+      };
+    }
+
     await trackServerError(error, `workflow:${type}`).catch(() => {});
 
     return {
@@ -121,7 +136,7 @@ function workflow(
       retries: 0,
       concurrency: [
         { limit: SANDBOX_JOB_CONCURRENCY, scope: "env", key: '"sqlflow-sandbox-global"' },
-        { limit: 1, scope: "env", key: "event.data.attemptKey" },
+        { limit: 1, scope: "env", key: "event.data.lockKey" },
       ],
     },
     async ({ event, step }) => {
@@ -140,7 +155,8 @@ function workflow(
           active,
         );
       const result = await step.run("run-job-once", async () => {
-        const output = await perform(payload, jobId);
+        // step.run() returns a JSON-serialized type; cast back so it compiles under any strictness.
+        const output = await perform(payload as SandboxJobPayload, jobId);
         await JobService.finish(jobId, output);
 
         return output;
@@ -186,7 +202,7 @@ export const generateHint = workflow(
 );
 
 export const reconcileJobs = inngest.createFunction(
-  { id: "reconcile-jobs", triggers: [{ cron: "*/1 * * * *" }] },
+  { id: "reconcile-jobs", triggers: [{ cron: "0 * * * *" }] },
   async ({ step }) => {
     const published = await step.run("publish-outbox", () =>
       JobService.publishPending(),

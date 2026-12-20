@@ -13,7 +13,7 @@ with open(request_path, encoding="utf-8") as stream:
 
 connection = psycopg2.connect(
     host="127.0.0.1",
-    dbname="workspace",
+    dbname=os.environ.get("SQLFLOW_PG_DB", "workspace"),
     user="student",
     password=os.environ["SQLFLOW_PG_PASSWORD"],
     connect_timeout=5,

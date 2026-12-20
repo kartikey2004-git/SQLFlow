@@ -1,4 +1,5 @@
 import pkg from "pg";
+import { attachDatabasePool } from "@vercel/functions";
 import "dotenv/config";
 import { logger } from "./logger";
 
@@ -12,8 +13,12 @@ export const pool = new Pool({
   connectionString: process.env.POSTGRES_URL,
   max: Number(process.env.POSTGRES_POOL_MAX ?? 5),
   connectionTimeoutMillis: 10_000,
-  idleTimeoutMillis: 30_000,
+  idleTimeoutMillis: 5_000,
 });
+
+// On Vercel, lets idle connections close before the function instance is suspended.
+// A no-op outside Vercel.
+attachDatabasePool(pool);
 
 pool.on("error", (err) => {
   logger.error({ err }, "Unexpected error on idle admin Postgres client");

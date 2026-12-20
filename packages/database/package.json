@@ -15,12 +15,14 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:generate:build": "DIRECT_URL=postgres://build:build@localhost:5432/build prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@types/pg": "^8.16.0",
+    "@vercel/functions": "^4.0.5",
     "dotenv": "^17.3.1",
     "pg": "^8.19.0",
     "pino": "^10.3.1"

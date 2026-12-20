@@ -1,5 +1,11 @@
 {
   "extends": "@sql-learn/config-typescript/node-library.json",
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true
+  },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules"]
 }

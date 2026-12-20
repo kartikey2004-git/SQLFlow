@@ -1,1 +1,1 @@
-export const SANDBOX_JOB_CONCURRENCY = 20;
+export const SANDBOX_JOB_CONCURRENCY = 5;

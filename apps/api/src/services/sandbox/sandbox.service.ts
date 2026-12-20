@@ -265,18 +265,20 @@ export class SandboxService {
     assignmentId: number,
   ): Promise<{ db: string; created: boolean }> {
     if (process.env.SANDBOX_BACKEND === "vercel") {
-      const db = VercelSandbox.name(userId, assignmentId);
       const prior = await AttemptRepository.findByUserAndAssignment(
         userId,
         assignmentId,
       );
 
-      const sandbox = await VercelSandbox.student(userId, assignmentId);
-      await sandbox.stop();
+      const { ref: db, created } = await VercelSandbox.provision(
+        userId,
+        assignmentId,
+      );
+
       const attempt = await AttemptRepository.getOrCreate(userId, assignmentId);
       await AttemptRepository.setSandboxProvisioned(attempt.id, db);
 
-      return { db, created: prior?.sandbox_db !== db };
+      return { db, created: created || prior?.sandbox_db !== db };
     }
 
     const db = studentDbName(userId, assignmentId);
@@ -299,9 +301,12 @@ export class SandboxService {
     assignmentId: number,
   ): Promise<{ db: string; created: boolean }> {
     if (process.env.SANDBOX_BACKEND === "vercel") {
-      const db = VercelSandbox.name(userId, assignmentId);
-      const sandbox = await VercelSandbox.reset(userId, assignmentId);
-      await sandbox.stop();
+      const { ref: db } = await VercelSandbox.provision(
+        userId,
+        assignmentId,
+        true,
+      );
+
       const attempt = await AttemptRepository.getOrCreate(userId, assignmentId);
       await AttemptRepository.setSandboxProvisioned(attempt.id, db);
 

@@ -74,6 +74,14 @@ export const AttemptRepository = {
     return result.rows;
   },
 
+  async findAllWithSandbox(): Promise<AttemptRow[]> {
+    const result = await pool.query<AttemptRow>(
+      `SELECT * FROM attempts WHERE sandbox_db IS NOT NULL`,
+    );
+
+    return result.rows;
+  },
+
   async findAllSandboxDbs(): Promise<string[]> {
     const result = await pool.query<{ sandbox_db: string }>(
       `SELECT sandbox_db FROM attempts WHERE sandbox_db IS NOT NULL`,

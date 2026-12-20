@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import cors from "cors";
+import { waitUntil } from "@vercel/functions";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "@sql-learn/auth";
 import { pool } from "@sql-learn/database";
@@ -33,6 +34,13 @@ export const createApp = () => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
+
+  // Vercel's CDN honors upstream cache headers on proxied rewrites, so keep
+  // session and per-user responses out of any shared cache.
+  app.use(["/auth", "/sandbox", "/progress", "/hints", "/cleanup"], (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
     next();
   });
 
@@ -99,7 +107,8 @@ export const createApp = () => {
     (req.log ?? logger).error({ errorType: err.name, statusCode: (err as ApiError).statusCode ?? 500 }, "Request failed");
 
     if (!(err instanceof ApiError)) {
-      void trackServerError(err, `${req.method} ${req.route?.path ?? "unmatched"}`).catch(() => {});
+      // waitUntil keeps the serverless instance alive until the report is sent (plain promise elsewhere).
+      waitUntil(trackServerError(err, `${req.method} ${req.route?.path ?? "unmatched"}`).catch(() => {}));
     }
 
     const bodyErr = err as Error & { status?: number; statusCode?: number; type?: string };

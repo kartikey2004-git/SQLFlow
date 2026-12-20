@@ -1,8 +1,9 @@
 import { AttemptRepository } from "../../repositories/attempt.repository";
+import type { AttemptRow } from "../../repositories/attempt.repository";
 import { SandboxService } from "./sandbox.service";
 import { getSandboxAdminPool } from "./sandboxDb";
 import { logger } from "../../utils/logger";
-import { Sandbox } from "@vercel/sandbox";
+import { VercelSandbox } from "./vercelSandbox";
 
 const STUDENT_DB = /^student_u\d+_a\d+$/;
 const GRADING_DB = /^grade_s\d+$/;
@@ -35,14 +36,29 @@ export class MaintenanceService {
     const cutoff = new Date(Date.now() - daysToKeep * 24 * 60 * 60 * 1000);
 
     if (process.env.SANDBOX_BACKEND === "vercel") {
-      for (const attempt of await AttemptRepository.findStaleWithSandbox(cutoff)) {
+      // A student's assignments share one sandbox: delete it only when every assignment in it
+      // is stale, otherwise drop just the stale assignment databases.
+      const byUser = new Map<number, AttemptRow[]>();
+
+      for (const attempt of await AttemptRepository.findAllWithSandbox()) {
+        byUser.set(attempt.user_id, [...(byUser.get(attempt.user_id) ?? []), attempt]);
+      }
+
+      for (const [userId, attempts] of byUser) {
+        const stale = attempts.filter((a) => a.last_attempt_at != null && a.last_attempt_at < cutoff);
+        if (stale.length === 0) continue;
+
         try {
-          const sandbox = await Sandbox.get({ name: attempt.sandbox_db! });
-          await sandbox.delete();
-          await AttemptRepository.clearSandbox(attempt.id);
-          result.staleStudentDbsDropped++;
+          if (stale.length === attempts.length) {
+            await VercelSandbox.deleteStudent(userId);
+          } else {
+            await VercelSandbox.dropAssignmentDbs(userId, stale.map((a) => a.assignment_id));
+          }
+
+          for (const attempt of stale) await AttemptRepository.clearSandbox(attempt.id);
+          result.staleStudentDbsDropped += stale.length;
         } catch (err) {
-          logger.error({ err, sandbox: attempt.sandbox_db }, "Failed to delete stale sandbox");
+          logger.error({ err, userId, stale: stale.length }, "Failed to clean up stale student sandbox");
         }
       }
 

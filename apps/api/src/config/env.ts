@@ -58,8 +58,33 @@ const apiSchema = () =>
     ),
     INNGEST_BROWSER_URL: z.url().optional(),
     PORT: z.coerce.number().int().positive().default(5000),
+    VERCEL_TOKEN: z.string().optional(),
+    VERCEL_TEAM_ID: z.string().optional(),
+    VERCEL_ORG_ID: z.string().optional(),
+    VERCEL_PROJECT_ID: z.string().optional(),
+    VERCEL_OIDC_TOKEN: z.string().optional(),
+    VERCEL: z.string().optional(),
     METRICS_TOKEN: z.string().optional(),
     COOKIE_DOMAIN: z.string().optional(),
+  }).superRefine((env, ctx) => {
+    // Vercel Sandbox authenticates with OIDC when this code runs on Vercel.
+    // Anywhere else (a container host), it needs an access token, team id and project id.
+    if (!isProd() || env.SANDBOX_BACKEND !== "vercel") return;
+    if (env.VERCEL || env.VERCEL_OIDC_TOKEN) return;
+
+    const missing = [
+      env.VERCEL_TOKEN ? null : "VERCEL_TOKEN",
+      env.VERCEL_TEAM_ID || env.VERCEL_ORG_ID ? null : "VERCEL_TEAM_ID",
+      env.VERCEL_PROJECT_ID ? null : "VERCEL_PROJECT_ID",
+    ].filter((name): name is string => name !== null);
+
+    for (const name of missing) {
+      ctx.addIssue({
+        code: "custom",
+        path: [name],
+        message: `${name} is required in production when the API runs outside Vercel (Vercel Sandbox access-token auth)`,
+      });
+    }
   });
 
 export type ApiEnv = z.infer<ReturnType<typeof apiSchema>>;

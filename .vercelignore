@@ -1,0 +1,33 @@
+# Keep CLI deployments small and keep local secrets off Vercel.
+node_modules
+**/node_modules
+.next
+**/.next
+.turbo
+**/.turbo
+.vercel
+**/.vercel
+.git
+.claude
+.agents
+.github
+coverage
+**/coverage
+**/*.tsbuildinfo
+
+# Local env files can hold real credentials (including a Vercel development token).
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Not needed at runtime.
+docs
+research
+loadtest
+deploy
+docker
+
+# Generated bundles are rebuilt on Vercel
+apps/api/index.mjs
+apps/workflows/index.mjs
