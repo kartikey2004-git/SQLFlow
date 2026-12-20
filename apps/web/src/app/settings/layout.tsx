@@ -11,7 +11,7 @@ import { SettingsSkeleton } from "@/components/skeletons";
 
 const TABS = [
   { href: "/settings/account", label: "Account", description: "Profile, password, danger zone", icon: UserIcon },
-  { href: "/settings/connections", label: "Sign-in methods", description: "Google, GitHub, password", icon: Link2 },
+  { href: "/settings/connections", label: "Sign-in methods", description: "How you sign in", icon: Link2 },
   { href: "/settings/sessions", label: "Devices", description: "Where you're signed in", icon: Monitor },
 ];
 

@@ -64,6 +64,7 @@ export default function SQLEditor({
 }: SQLEditorProps) {
   const editorRef = useRef<MonacoEditorInstance | null>(null);
   const onRunRef = useRef(onRun);
+  const valueRef = useRef(value);
   const schemaRef = useRef(schema);
   const completionRef = useRef<{ dispose: () => void } | null>(null);
   const [useFallback, setUseFallback] = useState(false);
@@ -82,6 +83,10 @@ export default function SQLEditor({
   }, [onRun]);
 
   useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+
+  useEffect(() => {
     schemaRef.current = schema;
   }, [schema]);
 
@@ -92,6 +97,9 @@ export default function SQLEditor({
   const handleEditorDidMount: OnMount = useCallback(
     (editor, monaco) => {
       editorRef.current = editor;
+
+      // A saved draft can arrive before Monaco finishes mounting; apply the latest value now.
+      if (editor.getValue() !== valueRef.current) editor.setValue(valueRef.current);
 
       monaco.editor.defineTheme("sqlflow", {
         base: "vs",
