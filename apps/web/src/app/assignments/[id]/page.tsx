@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, Check, Lightbulb, Loader2, Play, Send, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, LayoutList, Lightbulb, Loader2, Play, Send, X } from "lucide-react";
 import type { AssignmentDetail, Difficulty } from "@sql-learn/types";
 import { fetchAssignmentById, fetchAssignments } from "@/services/assignment.service";
 import { HintNotConfiguredError } from "@/services/hint.service";
@@ -249,9 +249,11 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/assignments"
-            className="inline-flex shrink-0 items-center gap-1 text-sm text-neutral-500 transition-colors hover:text-neutral-900"
+            aria-label="All problems"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm text-neutral-500 transition-colors hover:text-neutral-900"
           >
-            <ArrowLeft className="size-4" />
+            <LayoutList className="size-4 sm:hidden" aria-hidden="true" />
+            <ArrowLeft className="hidden size-4 sm:block" aria-hidden="true" />
             <span className="hidden sm:inline">All problems</span>
           </Link>
           <span className="hidden h-4 w-px bg-neutral-200 sm:block" aria-hidden="true" />
@@ -282,7 +284,7 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
           {sandboxLoading ? (
             <div className="flex items-center gap-2 text-neutral-500" role="status">
               <Loader2 className="size-4 animate-spin" />
-              {sandbox.slow ? "Taking longer than usual. The background worker may be offline." : "Preparing your database..."}
+              <SandboxWaitMessage slow={sandbox.slow} />
             </div>
           ) : sandboxReady ? (
             <div className="flex items-center gap-2.5 text-neutral-600" role="status">
@@ -554,6 +556,26 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
         </div>
       </main>
     </div>
+  );
+}
+
+function SandboxWaitMessage({ slow }: { slow: boolean }) {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  if (slow) return <>Taking longer than usual. The background worker may be offline.</>;
+  if (seconds < 4) return <>Preparing your database...</>;
+
+  return (
+    <>
+      Setting up your private database. The first visit to a problem takes about 10-15 seconds.{" "}
+      <span className="font-mono text-xs text-neutral-400">{seconds}s</span>
+    </>
   );
 }
 

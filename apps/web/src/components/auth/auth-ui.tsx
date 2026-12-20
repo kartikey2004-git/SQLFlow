@@ -73,7 +73,7 @@ export function AuthShell({
   subtitle,
   children,
 }: {
-  mode: (typeof tabs)[number]["mode"];
+  mode: (typeof tabs)[number]["mode"] | "recovery";
   title: string;
   subtitle: string;
   children: ReactNode;

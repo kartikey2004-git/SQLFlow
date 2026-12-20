@@ -1,10 +1,12 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useHydrated } from "@/lib/use-hydrated";
+import { PASSWORD_RESET_ENABLED } from "@/lib/social-providers";
 import { useAuth } from "@/context/AuthContext";
 import {
   AuthError,
@@ -111,6 +113,14 @@ function LoginForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </AuthField>
+
+        {PASSWORD_RESET_ENABLED && (
+          <div className="-mt-2 text-right">
+            <Link href="/forgot-password" className="text-sm text-emerald-700 hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+        )}
 
         <Button type="submit" size="lg" disabled={submitting || !ready} className="h-10 w-full">
           {submitting && <Loader2 className="animate-spin" />}

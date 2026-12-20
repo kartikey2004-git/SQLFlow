@@ -118,8 +118,9 @@ export function useRunner({
     onReveal("output");
     setExecutePhase("queued");
     executeMutation.mutate(query, {
+      // Running is practice, not grading: save the draft but do not count an attempt.
       onSuccess: () =>
-        recordAttempt({ lastQuery: query, incrementAttempt: true }),
+        recordAttempt({ lastQuery: query, incrementAttempt: false }),
       onSettled: () => {
         setExecutePhase(null);
         setExecuteJobId(null);

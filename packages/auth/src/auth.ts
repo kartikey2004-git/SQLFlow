@@ -3,6 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
 import { prisma } from "@sql-learn/database";
 import { PasswordService } from "./password.service";
+import { isEmailConfigured, sendEmail } from "./email";
 
 const socialProviders: NonNullable<Parameters<typeof betterAuth>[0]["socialProviders"]> = {};
 
@@ -62,6 +63,19 @@ export const auth = betterAuth({
     enabled: true,
     autoSignIn: true,
     minPasswordLength: 8,
+    resetPasswordTokenExpiresIn: 60 * 60,
+    // Only enabled when an email provider is configured; otherwise reset requests are rejected.
+    ...(isEmailConfigured()
+      ? {
+          sendResetPassword: async ({ user, url }: { user: { email: string }; url: string }) => {
+            await sendEmail({
+              to: user.email,
+              subject: "Reset your SQL Learn password",
+              text: `Someone asked to reset the password for your SQL Learn account.\n\nChoose a new password here (the link expires in one hour):\n${url}\n\nIf this wasn't you, you can ignore this email.`,
+            });
+          },
+        }
+      : {}),
     password: {
       hash: (password) => PasswordService.hash(password),
       verify: ({ hash, password }) => PasswordService.verify(hash, password),

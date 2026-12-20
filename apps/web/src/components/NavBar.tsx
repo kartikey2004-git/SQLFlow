@@ -34,11 +34,11 @@ export default function NavBar() {
     router.push("/login");
   };
 
-  if (pathname === "/" || pathname === "/login" || pathname === "/register") return null;
+  if (["/", "/login", "/register", "/forgot-password", "/reset-password"].includes(pathname)) return null;
 
   return (
     <nav className="flex items-center justify-between border-b border-neutral-200 bg-white px-8 py-4 text-neutral-900">
-      <Link href="/" className="text-[1.1rem] font-semibold text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+      <Link href="/" prefetch={false} className="text-[1.1rem] font-semibold text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
         SQL Learn
       </Link>
       <div className="flex items-center gap-4">
@@ -77,13 +77,13 @@ export default function NavBar() {
               <DropdownMenuItem asChild>
                 <Link href="/settings/connections">
                   <Link2 />
-                  Connections
+                  Sign-in methods
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/settings/sessions">
                   <KeyRound />
-                  Sessions
+                  Devices
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
