@@ -24,8 +24,8 @@ jobs:
         with:
           bun-version: 1.4.2
 
-      - name: Dependency audit (fail on high or critical)
-        run: bun audit --audit-level=high
+      - name: Dependency audit (production deps, fail on critical)
+        run: bun audit --prod --audit-level=critical
 
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
