@@ -66,8 +66,8 @@ const jobResult = <T>(status: JobStatus): T => {
   return status.output?.result as T;
 };
 
-export const waitForJobResult = async <T>(jobId: string): Promise<T> =>
-  jobResult<T>(await waitForJob(jobId));
+export const waitForJobResult = async <T>(jobId: string, signal?: AbortSignal): Promise<T> =>
+  jobResult<T>(await waitForJob(jobId, undefined, signal));
 
 const provision = async (
   path: string,

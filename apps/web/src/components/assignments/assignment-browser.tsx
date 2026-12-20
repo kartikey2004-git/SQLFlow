@@ -30,10 +30,10 @@ const statusFilters: { value: StatusFilter; label: string }[] = [
 ];
 
 const sortOptions: { value: Sort; label: string }[] = [
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" },
   { value: "easiest", label: "Easiest first" },
   { value: "hardest", label: "Hardest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "newest", label: "Newest first" },
 ];
 
 const difficultyRank: Record<Difficulty, number> = { easy: 0, medium: 1, hard: 2 };
@@ -77,7 +77,7 @@ export function AssignmentBrowser({ assignments }: { assignments: AssignmentSumm
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [sort, setSort] = useState<Sort>("newest");
+  const [sort, setSort] = useState<Sort>("easiest");
   const { user } = useAuth();
 
   const progressQuery = useQuery({

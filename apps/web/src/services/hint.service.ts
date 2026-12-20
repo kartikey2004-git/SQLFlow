@@ -19,6 +19,8 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   }
 };
 
+export const HINT_TIMEOUT_MS = 60_000;
+
 export const getHint = async (
   assignmentId: number,
   userQuery: string,
@@ -29,7 +31,17 @@ export const getHint = async (
     body: JSON.stringify({ assignmentId, userQuery }),
   });
 
-  return waitForJobResult<HintResponse>(jobId);
+  const signal = AbortSignal.timeout(HINT_TIMEOUT_MS);
+
+  try {
+    return await waitForJobResult<HintResponse>(jobId, signal);
+  } catch (err) {
+    if (signal.aborted) {
+      throw new Error("The hint is taking longer than usual. Please try again in a moment.");
+    }
+
+    throw err;
+  }
 };
 
 export interface HintHistoryEntry {

@@ -3,6 +3,7 @@
 import { useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertCircle, Eye, EyeOff, Github } from "lucide-react";
+import { ENABLED_SOCIAL_PROVIDERS, isSocialEnabled, type SocialProvider } from "@/lib/social-providers";
 import { Input } from "@sql-learn/ui/components/input";
 import { cn } from "@sql-learn/ui/lib/utils";
 
@@ -207,20 +208,36 @@ export function SocialButtons({
   onSelect,
 }: {
   disabled?: boolean;
-  onSelect: (provider: "google" | "github") => void;
+  onSelect: (provider: SocialProvider) => void;
 }) {
   const buttonClass =
     "inline-flex h-10 items-center justify-center gap-2 rounded-md border border-neutral-200 bg-white text-sm font-medium text-neutral-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50/40 disabled:pointer-events-none disabled:opacity-50";
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <button type="button" disabled={disabled} onClick={() => onSelect("google")} className={buttonClass}>
-        Google
-      </button>
-      <button type="button" disabled={disabled} onClick={() => onSelect("github")} className={buttonClass}>
-        <Github className="size-4" />
-        GitHub
-      </button>
+    <div className={ENABLED_SOCIAL_PROVIDERS.length > 1 ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
+      {isSocialEnabled("google") && (
+        <button type="button" disabled={disabled} onClick={() => onSelect("google")} className={buttonClass}>
+          Google
+        </button>
+      )}
+      {isSocialEnabled("github") && (
+        <button type="button" disabled={disabled} onClick={() => onSelect("github")} className={buttonClass}>
+          <Github className="size-4" />
+          GitHub
+        </button>
+      )}
     </div>
+  );
+}
+
+/** Divider plus buttons; renders nothing while no social provider is enabled. */
+export function SocialSection(props: { disabled?: boolean; onSelect: (provider: SocialProvider) => void }) {
+  if (ENABLED_SOCIAL_PROVIDERS.length === 0) return null;
+
+  return (
+    <>
+      <AuthDivider />
+      <SocialButtons {...props} />
+    </>
   );
 }

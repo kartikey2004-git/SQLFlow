@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Github, KeyRound, Mail } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { isSocialEnabled } from "@/lib/social-providers";
 import { Button } from "@sql-learn/ui/components/button";
 import { Alert, AlertDescription } from "@sql-learn/ui/components/alert";
 import { Badge } from "@sql-learn/ui/components/badge";
@@ -20,6 +21,10 @@ const PROVIDERS = [
   { id: "google", label: "Google", description: "One-click sign in with your Google account.", icon: Mail },
   { id: "github", label: "GitHub", description: "One-click sign in with your GitHub account.", icon: Github },
 ] as const;
+
+const VISIBLE_PROVIDERS = PROVIDERS.filter((p) => p.id === "credential" || isSocialEnabled(p.id));
+
+const hasSocial = VISIBLE_PROVIDERS.some((p) => p.id !== "credential");
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
@@ -102,9 +107,13 @@ export default function ConnectionsSettingsPage() {
 
       <SettingsSection
         title="Sign-in methods"
-        description="Connect more than one so you can always get back in to your saved queries and progress."
+        description={
+          hasSocial
+            ? "Connect more than one so you can always get back in to your saved queries and progress."
+            : "How you sign in to your saved queries and progress."
+        }
         footer={
-          accounts !== null && isLastMethod ? (
+          accounts !== null && isLastMethod && hasSocial ? (
             <span className="text-sm text-neutral-500">
               Your only sign-in method can&apos;t be removed. Connect another one first.
             </span>
@@ -119,7 +128,7 @@ export default function ConnectionsSettingsPage() {
           </div>
         ) : (
           <ul className="flex flex-col divide-y divide-neutral-100">
-            {PROVIDERS.map((provider) => {
+            {VISIBLE_PROVIDERS.map((provider) => {
               const account = byProvider.get(provider.id);
               const Icon = provider.icon;
               const social = provider.id !== "credential";

@@ -78,3 +78,30 @@ describe("GradingFeedback", () => {
     expect(screen.queryByRole("link", { name: /next problem/i })).not.toBeInTheDocument();
   });
 });
+
+describe("GradingFeedback diff", () => {
+  it("shows an expected-vs-yours comparison for a failed visible test, never for hidden ones", () => {
+    const withExpected: VisibleTestCase[] = [
+      { id: 1, name: "Sample case", isHidden: false, expectedOutput: { type: "table", value: [{ count: 2 }] } },
+      { id: 2, name: null, isHidden: true },
+    ];
+
+    render(
+      <GradingFeedback
+        result={result({
+          results: [
+            { testCaseId: 1, isHidden: false, passed: false, reason: "Row 1 values do not match expected output" },
+            { testCaseId: 2, isHidden: true, passed: false },
+          ],
+          statements: [
+            { index: 0, command: "SELECT", rowCount: 1, columns: ["count"], rows: [{ count: 4 }], truncated: false, durationMs: 1 },
+          ],
+        })}
+        testCases={withExpected}
+        nextAssignmentId={null}
+      />,
+    );
+
+    expect(screen.getAllByTestId("result-diff")).toHaveLength(1);
+  });
+});

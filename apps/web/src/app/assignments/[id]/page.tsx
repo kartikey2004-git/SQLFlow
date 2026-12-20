@@ -507,7 +507,9 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
                 ))}
 
               {resultTab === "hint" &&
-                (hint ? (
+                (hintMutation.isPending ? (
+                  <HintProgress />
+                ) : hint ? (
                   <Alert variant="warning">
                     <AlertTitle className="flex items-center justify-between">
                       <span>
@@ -551,6 +553,32 @@ export default function AssignmentPage({ params }: AssignmentPageProps) {
           </section>
         </div>
       </main>
+    </div>
+  );
+}
+
+function HintProgress() {
+  const [seconds, setSeconds] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((s) => s + 1), 1000);
+
+    return () => clearInterval(timer);
+  }, []);
+
+  const message =
+    seconds < 8
+      ? "Reading your query and the problem..."
+      : seconds < 20
+        ? "Working out a nudge that won't give the answer away..."
+        : "Still working. Hints can take up to a minute when the AI is busy.";
+
+  return (
+    <div className="flex items-center justify-center gap-3 px-2 py-6 text-sm text-neutral-600" role="status">
+      <Loader2 className="size-4 shrink-0 animate-spin text-amber-600" aria-hidden="true" />
+      <span>
+        {message} <span className="font-mono text-xs text-neutral-400">{seconds}s</span>
+      </span>
     </div>
   );
 }

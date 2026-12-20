@@ -6,6 +6,7 @@ import { cn } from "@sql-learn/ui/lib/utils";
 import { Button } from "@sql-learn/ui/components/button";
 import type { GradingResult, VisibleTestCase } from "@sql-learn/types";
 import { StatementResults } from "@/components/assignments/statement-results";
+import { ResultDiff, gradedStatement } from "@/components/assignments/result-diff";
 
 interface GradingFeedbackProps {
   result: GradingResult;
@@ -16,6 +17,7 @@ interface GradingFeedbackProps {
 export function GradingFeedback({ result, testCases, nextAssignmentId }: GradingFeedbackProps) {
   const testById = new Map(testCases.map((test, index) => [test.id, { test, index }]));
   const passedCount = result.results.filter((r) => r.passed).length;
+  const graded = gradedStatement(result.statements);
   let hiddenSeen = 0;
 
   return (
@@ -66,13 +68,16 @@ export function GradingFeedback({ result, testCases, nextAssignmentId }: Grading
                 ) : (
                   <XCircle className="mt-0.5 size-4 shrink-0 text-red-600" aria-label="Failed" />
                 )}
-                <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex items-center gap-2 text-sm font-medium text-neutral-900">
                     {label}
                     {r.isHidden && <EyeOff className="size-3.5 text-neutral-400" aria-hidden="true" />}
                   </span>
                   {!r.passed && !r.isHidden && r.reason && (
                     <span className="text-sm text-neutral-600">{r.reason}</span>
+                  )}
+                  {!r.passed && !r.isHidden && graded && entry?.test.expectedOutput && (
+                    <ResultDiff expectedOutput={entry.test.expectedOutput} statement={graded} />
                   )}
                   {!r.passed && r.isHidden && (
                     <span className="text-xs text-neutral-500">Details are hidden for this test.</span>

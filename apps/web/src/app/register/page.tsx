@@ -7,12 +7,11 @@ import { authClient } from "@/lib/auth-client";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useAuth } from "@/context/AuthContext";
 import {
-  AuthDivider,
   AuthError,
   AuthField,
   AuthShell,
   PasswordInput,
-  SocialButtons,
+  SocialSection,
 } from "@/components/auth/auth-ui";
 import { Button } from "@sql-learn/ui/components/button";
 import { Input } from "@sql-learn/ui/components/input";
@@ -147,9 +146,7 @@ export default function RegisterPage() {
           {submitting ? "Creating your account, please wait." : ""}
         </p>
 
-        <AuthDivider />
-
-        <SocialButtons disabled={submitting} onSelect={handleSocial} />
+        <SocialSection disabled={submitting} onSelect={handleSocial} />
       </form>
     </AuthShell>
   );
