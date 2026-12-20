@@ -175,8 +175,9 @@ export default function SQLEditor({
     const model = editor?.getModel();
 
     if (editor && model && editor.getValue() !== value) {
-      editor.executeEdits("external-value", [{ range: model.getFullModelRange(), text: value }]);
-      editor.pushUndoStop();
+      // Model-level edit: editor.executeEdits is silently ignored while the editor is read-only
+      // (the sandbox is still preparing), which would drop a restored draft.
+      model.pushEditOperations([], [{ range: model.getFullModelRange(), text: value }], () => null);
     }
   }, [value]);
 
